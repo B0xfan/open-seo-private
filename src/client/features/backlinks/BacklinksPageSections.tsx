@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { SlidersHorizontal } from "lucide-react";
 import type { OnChangeFn, SortingState } from "@tanstack/react-table";
 import { BacklinksFilterPanel } from "./BacklinksFilterPanel";
@@ -12,9 +12,12 @@ import type {
 import { TAB_DESCRIPTIONS } from "./backlinksPageUtils";
 import {
   BacklinksActionsMenu,
+  BacklinksDisavowButton,
   BacklinksExportMenu,
+  BacklinksSelectMenu,
 } from "./BacklinksToolbarMenus";
 import { buildBacklinksTabExport } from "./export";
+import { downloadDisavowFile, normalizeDisavowDomain } from "./exportDisavow";
 import type { BacklinksDomainExpansion } from "./useBacklinksDomainExpansion";
 import type { BacklinksFiltersState } from "./useBacklinksFilters";
 import { useAhrefsDomainRatings } from "./useAhrefsDomainRatings";
@@ -87,6 +90,43 @@ export function BacklinksResultsCard({
     loadRatings,
   } = useAhrefsDomainRatings(projectId);
   const activeFilterCount = filters[activeTab].activeFilterCount;
+
+  // Domain-level selection for the disavow-file export (backlinks tab only).
+  // A new lookup starts with nothing selected.
+  const [selectedDomains, setSelectedDomains] = useState<Set<string>>(
+    () => new Set(),
+  );
+  useEffect(() => {
+    setSelectedDomains(new Set());
+  }, [exportTarget]);
+  const toggleDomain = (domain: string) => {
+    setSelectedDomains((current) => {
+      const next = new Set(current);
+      if (next.has(domain)) {
+        next.delete(domain);
+      } else {
+        next.add(domain);
+      }
+      return next;
+    });
+  };
+  const selectDomains = (domains: string[]) =>
+    setSelectedDomains(new Set(domains));
+  const clearSelection = () => setSelectedDomains(new Set());
+  const onSelectAllBacklinks = (checked: boolean) => {
+    if (!checked) {
+      clearSelection();
+      return;
+    }
+    selectDomains([
+      ...new Set(
+        tabRows.backlinks
+          .map((row) => row.domainFrom)
+          .filter((domain): domain is string => Boolean(domain))
+          .map(normalizeDisavowDomain),
+      ),
+    ]);
+  };
   const exportTable = useMemo(
     () =>
       buildBacklinksTabExport({ tab: activeTab, rows: tabRows, domainRatings }),
@@ -139,6 +179,14 @@ export function BacklinksResultsCard({
             headers={exportTable.headers}
             rows={exportTable.rows}
           />
+          {activeTab === "backlinks" ? (
+            <BacklinksDisavowButton
+              selectedCount={selectedDomains.size}
+              onExport={() =>
+                downloadDisavowFile(selectedDomains, exportTarget)
+              }
+            />
+          ) : null}
           {activeTab !== "pages" ? (
             <BacklinksActionsMenu
               isLoadingRatings={isLoadingRatings}
@@ -163,6 +211,13 @@ export function BacklinksResultsCard({
             </span>
           ) : null}
         </button>
+        {activeTab === "backlinks" ? (
+          <BacklinksSelectMenu
+            rows={tabRows.backlinks}
+            onSelectDomains={selectDomains}
+            onClear={clearSelection}
+          />
+        ) : null}
         {activeTab === "backlinks" ? (
           <div
             role="tablist"
@@ -228,6 +283,11 @@ export function BacklinksResultsCard({
                 sorting={sorting}
                 onSortingChange={onSortingChange}
                 expansion={view === "all" ? null : domainExpansion}
+                selection={{
+                  selectedDomains,
+                  onToggleDomain: toggleDomain,
+                  onSelectAll: onSelectAllBacklinks,
+                }}
               />
             ) : null}
             {activeTab === "domains" ? (
