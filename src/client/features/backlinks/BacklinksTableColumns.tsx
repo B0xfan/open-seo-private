@@ -11,6 +11,19 @@ import {
   formatNumber,
 } from "./backlinksPageUtils";
 import type { DomainRatings } from "./useAhrefsDomainRatings";
+import { normalizeDisavowDomain } from "./exportDisavow";
+
+/** Domain-level selection for the disavow-file export. Selecting a row
+ * selects every link from that row's domain, not just the one shown -
+ * disavow works per domain, so that's the unit that matters here. */
+export type BacklinksSelectionState = {
+  selectedDomains: ReadonlySet<string>;
+  onToggleDomain: (domain: string) => void;
+  /** Every selectable domain in the currently loaded rows, for the header
+   * "select all" checkbox's checked/indeterminate state. */
+  allDomains: string[];
+  onSelectAll: (checked: boolean) => void;
+};
 
 /**
  * Row model for the backlinks table. In the one-per-domain view, depth-0 rows
@@ -126,13 +139,75 @@ function linkCell(
     row.original.kind === "link" ? render(row.original.row) : null;
 }
 
+function SelectCell({
+  displayRow,
+  selection,
+}: {
+  displayRow: BacklinksDisplayRow;
+  selection: BacklinksSelectionState;
+}) {
+  if (displayRow.kind !== "link" || displayRow.depth > 0) return null;
+  const domain = displayRow.row.domainFrom
+    ? normalizeDisavowDomain(displayRow.row.domainFrom)
+    : null;
+  if (!domain) return null;
+  return (
+    <input
+      type="checkbox"
+      className="checkbox checkbox-xs [--radius-selector:0.25rem]"
+      checked={selection.selectedDomains.has(domain)}
+      onChange={() => selection.onToggleDomain(domain)}
+      aria-label={`Select all links from ${domain}`}
+    />
+  );
+}
+
+function SelectAllHeader({
+  selection,
+}: {
+  selection: BacklinksSelectionState;
+}) {
+  const total = selection.allDomains.length;
+  const selectedCount = selection.allDomains.filter((domain) =>
+    selection.selectedDomains.has(domain),
+  ).length;
+  const allSelected = total > 0 && selectedCount === total;
+  const indeterminate = selectedCount > 0 && selectedCount < total;
+  return (
+    <input
+      type="checkbox"
+      className="checkbox checkbox-xs [--radius-selector:0.25rem]"
+      checked={allSelected}
+      ref={(el) => {
+        if (el) el.indeterminate = indeterminate;
+      }}
+      onChange={(event) => selection.onSelectAll(event.target.checked)}
+      aria-label="Select all backlinks"
+    />
+  );
+}
+
 function buildBaseColumns(
   onToggleDomain?: (domain: string) => void,
+  selection?: BacklinksSelectionState,
 ): ColumnDef<BacklinksDisplayRow>[] {
   // Sortable column ids ("rank", "domainRank", "spamScore", "firstSeen") map
   // to server-side sort fields — sorting re-queries DataForSEO across the
   // full backlink profile, not just the loaded page.
-  return [
+  const columns: ColumnDef<BacklinksDisplayRow>[] = [];
+  if (selection) {
+    columns.push({
+      id: "select",
+      enableSorting: false,
+      header: () => <SelectAllHeader selection={selection} />,
+      size: 36,
+      minSize: 36,
+      cell: ({ row }) => (
+        <SelectCell displayRow={row.original} selection={selection} />
+      ),
+    });
+  }
+  columns.push(
     {
       id: "source",
       enableSorting: false,
@@ -284,7 +359,8 @@ function buildBaseColumns(
         </div>
       )),
     },
-  ];
+  );
+  return columns;
 }
 
 /**
@@ -296,8 +372,9 @@ function buildBaseColumns(
 export function buildBacklinksColumns(
   domainRatings: DomainRatings | null,
   onToggleDomain?: (domain: string) => void,
+  selection?: BacklinksSelectionState,
 ): ColumnDef<BacklinksDisplayRow>[] {
-  const baseColumns = buildBaseColumns(onToggleDomain);
+  const baseColumns = buildBaseColumns(onToggleDomain, selection);
   if (!domainRatings) return baseColumns;
 
   const ratings = domainRatings;

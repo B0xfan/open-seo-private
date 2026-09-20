@@ -8,10 +8,12 @@ import { EmptyTableState } from "./BacklinksPageEmptyTableState";
 import {
   buildBacklinksColumns,
   type BacklinksDisplayRow,
+  type BacklinksSelectionState,
 } from "./BacklinksTableColumns";
 import type { BacklinksRow } from "./backlinksPageTypes";
 import type { BacklinksDomainExpansion } from "./useBacklinksDomainExpansion";
 import type { DomainRatings } from "./useAhrefsDomainRatings";
+import { normalizeDisavowDomain } from "./exportDisavow";
 
 /** Interleaves expanded domains' extra links beneath their page row. */
 function buildDisplayRows(
@@ -80,6 +82,7 @@ export function BacklinksTable({
   sorting,
   onSortingChange,
   expansion,
+  selection,
 }: {
   rows: BacklinksRow[];
   domainRatings: DomainRatings | null;
@@ -87,10 +90,37 @@ export function BacklinksTable({
   onSortingChange: OnChangeFn<SortingState>;
   /** Present in the one-per-domain view; null when listing all links. */
   expansion: BacklinksDomainExpansion | null;
+  /** Domain-level selection for the disavow-file export. */
+  selection: {
+    selectedDomains: ReadonlySet<string>;
+    onToggleDomain: (domain: string) => void;
+    onSelectAll: (checked: boolean) => void;
+  };
 }) {
+  const allDomains = useMemo(
+    () => [
+      ...new Set(
+        rows
+          .map((row) =>
+            row.domainFrom ? normalizeDisavowDomain(row.domainFrom) : null,
+          )
+          .filter((domain): domain is string => Boolean(domain)),
+      ),
+    ],
+    [rows],
+  );
+  const selectionState = useMemo<BacklinksSelectionState>(
+    () => ({ ...selection, allDomains }),
+    [selection, allDomains],
+  );
   const columns = useMemo(
-    () => buildBacklinksColumns(domainRatings, expansion?.toggleDomain),
-    [domainRatings, expansion?.toggleDomain],
+    () =>
+      buildBacklinksColumns(
+        domainRatings,
+        expansion?.toggleDomain,
+        selectionState,
+      ),
+    [domainRatings, expansion?.toggleDomain, selectionState],
   );
   const displayRows = useMemo(
     () => buildDisplayRows(rows, expansion),
@@ -113,11 +143,17 @@ export function BacklinksTable({
     <AppDataTable
       table={table}
       fixedLayout
-      getRowClassName={(row) =>
-        row.original.kind !== "link" || row.original.depth > 0
-          ? "bg-base-200/30"
-          : undefined
-      }
+      getRowClassName={(row) => {
+        if (row.original.kind !== "link" || row.original.depth > 0) {
+          return "bg-base-200/30";
+        }
+        const domain = row.original.row.domainFrom
+          ? normalizeDisavowDomain(row.original.row.domainFrom)
+          : null;
+        return domain && selection.selectedDomains.has(domain)
+          ? "bg-primary/5 border-l-2 border-l-primary"
+          : undefined;
+      }}
     />
   );
 }
