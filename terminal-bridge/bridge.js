@@ -61,6 +61,60 @@ process.env.PATH = [
   process.env.PATH || "",
 ].join(":");
 
+// The bridge's own process env is NOT what `claude` should inherit. In
+// practice (and always, if the bridge itself was ever started from inside
+// a Claude Code session, which is how this was built and tested) that env
+// carries: Claude Code session/child-session markers
+// (CLAUDE_CODE_CHILD_SESSION, CLAUDECODE, CLAUDE_CODE_ENTRYPOINT,
+// CLAUDE_CODE_SESSION_ID, CLAUDE_CODE_SESSION_ATTENDED,
+// CLAUDE_CODE_EXECPATH, CLAUDE_CODE_MESSAGING_SOCKET/_TOKEN,
+// CLAUDE_CODE_BRIDGE_SESSION_ID, CLAUDE_PID, CLAUDE_EFFORT) that make the
+// spawned session act like a child of another one (the "transcript saving
+// is off" warning John saw) instead of its own normal session; an
+// ANTHROPIC_API_KEY if one happens to be set (which would silently switch
+// `claude` off John's subscription login and onto API-key billing); and,
+// on a real dev machine, an assortment of unrelated tool secrets that have
+// no business being visible to this session at all (an OpenRouter key, a
+// Google service-account credential path, etc — verified present in this
+// environment while building this).
+//
+// Rather than trying to enumerate and block an open-ended, ever-growing
+// list of things that might leak, `claude` gets an ALLOWLISTED clean env:
+// only what a normal terminal session needs (identity, locale, terminal
+// type, PATH) is copied over; everything else — every CLAUDE_*, CLAUDECODE,
+// every *_API_KEY/*_TOKEN/*_SECRET, every CMUX_*/A3_*/SHOPIFY_* stray var —
+// is simply never there to begin with. `claude` still authenticates itself
+// via the macOS Keychain exactly as it does in a normal Terminal window;
+// this process never reads or passes through any auth material.
+const ENV_ALLOWLIST = [
+  "HOME",
+  "USER",
+  "LOGNAME",
+  "SHELL",
+  "LANG",
+  "LC_ALL",
+  "LC_CTYPE",
+  "TERMINFO",
+  "TMPDIR",
+  "SSH_AUTH_SOCK",
+];
+
+function buildCleanEnv() {
+  const env = {};
+  for (const key of ENV_ALLOWLIST) {
+    if (process.env[key] !== undefined) env[key] = process.env[key];
+  }
+  env.PATH = process.env.PATH;
+  // Matches the PTY's own "xterm-256color" name so `claude` and anything
+  // it shells out to sees a consistent, correct terminal type regardless
+  // of what the bridge's own parent terminal happened to be.
+  env.TERM = "xterm-256color";
+  env.COLORTERM = "truecolor";
+  return env;
+}
+
+const CLEAN_ENV = buildCleanEnv();
+
 const CLAUDE_BIN = (() => {
   try {
     return execFileSync("which", ["claude"], { encoding: "utf8" }).trim();
@@ -156,7 +210,7 @@ function checkAuthStatus(cb) {
   execFile(
     CLAUDE_BIN,
     ["auth", "status", "--json"],
-    { timeout: 8000 },
+    { timeout: 8000, env: CLEAN_ENV },
     (err, stdout) => {
       if (err) {
         cb({ loggedIn: false, error: "claude_not_found_or_failed" });
@@ -376,7 +430,7 @@ wss.on("connection", (ws, req) => {
       cols: 80,
       rows: 30,
       cwd,
-      env: process.env,
+      env: CLEAN_ENV,
     });
   } catch (e) {
     activeSessions.delete(ws);
