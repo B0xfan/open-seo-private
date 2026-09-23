@@ -86,6 +86,7 @@ export function TerminalChatPanel({ projectId }: { projectId: string }) {
         projectId,
         projectName: project.name,
         domain: project.domain ?? "",
+        token: bridgeState.token,
       }),
     );
     wsRef.current = ws;

@@ -12,11 +12,39 @@
 // No credentials are read, copied, or logged by this process — `claude`
 // handles its own auth via the Keychain exactly as it does in a normal
 // Terminal window.
+//
+// SECURITY (added 2026-09-23 after a security review of the first cut):
+// binding to 127.0.0.1 does NOT stop another website open in the same
+// browser from reaching this port — browsers happily let page JS fetch()
+// or open a WebSocket to 127.0.0.1, and this server can spawn processes.
+// Every request (HTTP and the WS upgrade) is gated by:
+//   1. Origin allowlist — only the OpenSEO app's own origins. The Origin
+//      header is set by the browser and cannot be forged by page JS, so
+//      this alone blocks any other site's page from talking to us.
+//   2. Host header check — guards against DNS rebinding (a domain that
+//      first resolves elsewhere, then to 127.0.0.1): the Host we're asked
+//      for must actually be this bridge's own address.
+//   3. A random per-launch token, fetched by the OpenSEO page itself over
+//      an Origin-gated GET, then required on every /session WebSocket
+//      connect. Defense in depth in case an Origin check ever regresses —
+//      the one route that actually spawns a shell-capable process gets a
+//      second, independent gate. Not written to disk: it only has to
+//      survive for this process's lifetime, and the OpenSEO page (the
+//      only party allowed to ask for it) can always fetch it fresh.
+// projectId is validated as a UUID (it doubles as a directory name, so
+// this also rules out path traversal); projectName/domain are length- and
+// control-character-bounded before they reach the system prompt. `claude`
+// is spawned via execve with an argv array (node-pty, like
+// child_process.spawn, never goes through a shell), so there is no shell
+// metacharacter/injection surface from those values. Concurrent sessions
+// are capped to stop a script from exhausting this Mac by opening many
+// connections.
 
 const http = require("http");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const crypto = require("crypto");
 const { execFile, execFileSync } = require("child_process");
 const pty = require("node-pty");
 const { WebSocketServer } = require("ws");
@@ -45,6 +73,36 @@ const HOST = "127.0.0.1";
 const PORT = Number(process.env.OPENSEO_BRIDGE_PORT || 4319);
 const OPENSEO_URL =
   process.env.OPENSEO_MCP_URL || "http://127.0.0.1:3001/mcp";
+const OPENSEO_APP_PORT = process.env.OPENSEO_APP_PORT || "3001";
+
+// Only the OpenSEO app itself may talk to this bridge.
+const ALLOWED_ORIGINS = new Set([
+  `http://127.0.0.1:${OPENSEO_APP_PORT}`,
+  `http://localhost:${OPENSEO_APP_PORT}`,
+]);
+// What the bridge itself may be addressed as (defeats DNS rebinding: a
+// request whose Host is some other domain that merely resolves to
+// 127.0.0.1 right now is refused even if it somehow carried an allowed
+// Origin).
+const ALLOWED_HOSTS = new Set([`127.0.0.1:${PORT}`, `localhost:${PORT}`]);
+
+const SESSION_TOKEN = crypto.randomBytes(32).toString("hex");
+const MAX_CONCURRENT_SESSIONS = 10;
+const activeSessions = new Set();
+
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MAX_NAME_LEN = 200;
+const MAX_DOMAIN_LEN = 255;
+
+// Strips control/ANSI characters and caps length — projectName/domain end
+// up in a `claude` argv string (append-system-prompt), never in a shell,
+// so this is about keeping the terminal/prompt sane, not shell-escaping.
+function sanitizeText(value, maxLen) {
+  // eslint-disable-next-line no-control-regex -- intentionally stripping control chars
+  const cleaned = String(value || "").replace(/[\x00-\x1f\x7f]/g, "");
+  return cleaned.slice(0, maxLen);
+}
 
 const CHIPS_PATH = path.join(__dirname, "chips.json");
 const WORK_ROOT = path.join(
@@ -58,16 +116,37 @@ function readJson(p) {
   return JSON.parse(fs.readFileSync(p, "utf8"));
 }
 
-function cors(res) {
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+// Origin/Host gate shared by every HTTP route and the WS upgrade. Returns
+// the validated origin string on success, or null (caller must refuse).
+function checkOriginAndHost(req) {
+  const origin = req.headers.origin;
+  const host = req.headers.host;
+  if (!origin || !ALLOWED_ORIGINS.has(origin)) return null;
+  if (!host || !ALLOWED_HOSTS.has(host)) return null;
+  return origin;
+}
+
+function cors(res, origin) {
+  // Never a wildcard, and only ever echoed back once the origin has
+  // already been validated by checkOriginAndHost — an unlisted origin
+  // gets no CORS header at all (and, separately, a 403 body).
+  res.setHeader("Access-Control-Allow-Origin", origin);
+  res.setHeader("Vary", "Origin");
+  res.setHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type");
 }
 
-function sendJson(res, status, body) {
-  cors(res);
+function sendJson(res, status, body, origin) {
+  if (origin) cors(res, origin);
   res.writeHead(status, { "Content-Type": "application/json" });
   res.end(JSON.stringify(body));
+}
+
+function refuse(res) {
+  // No CORS header, no body content beyond a fixed string — nothing about
+  // paths, project ids or auth state leaks to a disallowed caller.
+  res.writeHead(403, { "Content-Type": "text/plain" });
+  res.end("forbidden");
 }
 
 // Non-interactive, no-network-call auth check. `claude auth status --json`
@@ -94,8 +173,10 @@ function checkAuthStatus(cb) {
 }
 
 function projectWorkDir(projectId) {
-  const safeId = String(projectId || "unknown").replace(/[^a-zA-Z0-9_-]/g, "_");
-  const dir = path.join(WORK_ROOT, safeId);
+  // projectId is validated as a UUID by the caller before this runs, so
+  // it is safe to use directly as a single path segment (no separators,
+  // no "..").
+  const dir = path.join(WORK_ROOT, projectId);
   fs.mkdirSync(dir, { recursive: true });
   markDirTrusted(dir);
   return dir;
@@ -144,6 +225,13 @@ function buildSystemPrompt({ projectId, projectName, domain }) {
     ` Never create a new OpenSEO project.`,
     ` If a research step would use more than 2,000 OpenSEO credits, ask `,
     `the user to confirm before running it.`,
+    ` For any SEO/search data — rankings, keyword volume, SERP results, `,
+    `backlinks, local/Maps data, AI-search visibility, and so on — use `,
+    `OpenSEO's own tools (the openseo MCP server) as the source. Some `,
+    `installed skills mention an optional separate DataForSEO MCP server; `,
+    `none is configured here and none should be set up — skip that part `,
+    `of a skill's instructions and get the same data through OpenSEO's `,
+    `tools instead.`,
   ].join("");
 }
 
@@ -164,49 +252,107 @@ function mcpConfigFile() {
 
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
+  const origin = checkOriginAndHost(req);
 
   if (req.method === "OPTIONS") {
-    cors(res);
+    if (!origin) return refuse(res);
+    cors(res, origin);
     res.writeHead(204);
     res.end();
     return;
   }
 
+  if (!origin) {
+    refuse(res);
+    return;
+  }
+
   if (url.pathname === "/health") {
-    sendJson(res, 200, { ok: true });
+    // Liveness only — no project/session data, safe to answer without the
+    // token (still Origin/Host-gated above).
+    sendJson(res, 200, { ok: true }, origin);
+    return;
+  }
+
+  if (url.pathname === "/token") {
+    // The one thing the page needs before it can do anything else. Gated
+    // by Origin/Host like every other route, so a disallowed page can't
+    // fetch it either.
+    sendJson(res, 200, { token: SESSION_TOKEN }, origin);
     return;
   }
 
   if (url.pathname === "/status") {
-    checkAuthStatus((status) => sendJson(res, 200, status));
+    checkAuthStatus((status) => sendJson(res, 200, status, origin));
     return;
   }
 
   if (url.pathname === "/chips") {
     try {
-      sendJson(res, 200, readJson(CHIPS_PATH));
+      sendJson(res, 200, readJson(CHIPS_PATH), origin);
     } catch (e) {
-      sendJson(res, 500, { error: String(e) });
+      sendJson(res, 500, { error: String(e) }, origin);
     }
     return;
   }
 
-  sendJson(res, 404, { error: "not_found" });
+  sendJson(res, 404, { error: "not_found" }, origin);
 });
 
-const wss = new WebSocketServer({ server, path: "/session" });
+const wss = new WebSocketServer({ noServer: true });
+
+// Handled manually (instead of letting WebSocketServer listen on the http
+// server directly) so an invalid Origin/Host/token gets refused at the
+// HTTP-upgrade level with a real status code, before any WebSocket
+// handshake completes.
+server.on("upgrade", (req, socket, head) => {
+  const url = new URL(req.url, `http://${req.headers.host}`);
+  if (url.pathname !== "/session") {
+    socket.destroy();
+    return;
+  }
+  if (!checkOriginAndHost(req)) {
+    socket.write("HTTP/1.1 403 Forbidden\r\n\r\n");
+    socket.destroy();
+    return;
+  }
+  const token = url.searchParams.get("token");
+  if (token !== SESSION_TOKEN) {
+    socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n");
+    socket.destroy();
+    return;
+  }
+  if (activeSessions.size >= MAX_CONCURRENT_SESSIONS) {
+    socket.write("HTTP/1.1 503 Service Unavailable\r\n\r\n");
+    socket.destroy();
+    return;
+  }
+  wss.handleUpgrade(req, socket, head, (ws) => {
+    wss.emit("connection", ws, req);
+  });
+});
 
 wss.on("connection", (ws, req) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
   const projectId = url.searchParams.get("projectId") || "";
-  const projectName = url.searchParams.get("projectName") || "this project";
-  const domain = url.searchParams.get("domain") || "";
+  const projectName = sanitizeText(
+    url.searchParams.get("projectName") || "this project",
+    MAX_NAME_LEN,
+  );
+  const domain = sanitizeText(
+    url.searchParams.get("domain") || "",
+    MAX_DOMAIN_LEN,
+  );
 
-  if (!projectId) {
-    ws.send(JSON.stringify({ type: "error", message: "missing projectId" }));
+  if (!UUID_RE.test(projectId)) {
+    ws.send(
+      JSON.stringify({ type: "error", message: "invalid or missing projectId" }),
+    );
     ws.close();
     return;
   }
+
+  activeSessions.add(ws);
 
   const cwd = projectWorkDir(projectId);
   const systemPrompt = buildSystemPrompt({ projectId, projectName, domain });
@@ -221,6 +367,10 @@ wss.on("connection", (ws, req) => {
 
   let child;
   try {
+    // argv array, not a shell string — node-pty (like child_process.spawn)
+    // calls execve directly, so nothing in args/cwd is ever interpreted by
+    // /bin/sh. projectName/domain are also length- and control-char-
+    // bounded above before reaching here.
     child = pty.spawn(CLAUDE_BIN, args, {
       name: "xterm-256color",
       cols: 80,
@@ -229,6 +379,7 @@ wss.on("connection", (ws, req) => {
       env: process.env,
     });
   } catch (e) {
+    activeSessions.delete(ws);
     ws.send(
       JSON.stringify({ type: "error", message: `failed to start claude: ${e}` }),
     );
@@ -245,6 +396,7 @@ wss.on("connection", (ws, req) => {
   });
 
   child.onExit(({ exitCode }) => {
+    activeSessions.delete(ws);
     if (ws.readyState === ws.OPEN) {
       ws.send(JSON.stringify({ type: "exit", exitCode }));
       ws.close();
@@ -272,6 +424,7 @@ wss.on("connection", (ws, req) => {
   });
 
   ws.on("close", () => {
+    activeSessions.delete(ws);
     try {
       child.kill();
     } catch {

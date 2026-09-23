@@ -19,7 +19,7 @@ export type BridgeState =
   | { kind: "checking" }
   | { kind: "bridge-down" }
   | { kind: "not-signed-in"; status: BridgeAuthStatus }
-  | { kind: "ready" };
+  | { kind: "ready"; token: string };
 
 const FETCH_TIMEOUT_MS = 4000;
 
@@ -33,7 +33,15 @@ async function fetchWithTimeout(url: string): Promise<Response> {
   }
 }
 
-/** Checks the bridge is reachable, then whether `claude` is signed in. */
+/**
+ * Checks the bridge is reachable, whether `claude` is signed in, and (once
+ * both are true) fetches the per-launch session token every /session
+ * connect must present. The bridge only answers /token for the OpenSEO
+ * app's own origin (see bridge.js) — a disallowed page can't get one
+ * either, so this isn't a secret this code is protecting from its own
+ * page, just a second gate alongside the Origin/Host check the bridge
+ * already applies to everything.
+ */
 export async function checkBridgeState(): Promise<BridgeState> {
   try {
     const health = await fetchWithTimeout(`${BRIDGE_HTTP_ORIGIN}/health`);
@@ -46,7 +54,14 @@ export async function checkBridgeState(): Promise<BridgeState> {
     const statusRes = await fetchWithTimeout(`${BRIDGE_HTTP_ORIGIN}/status`);
     const status: BridgeAuthStatus = await statusRes.json();
     if (!status.loggedIn) return { kind: "not-signed-in", status };
-    return { kind: "ready" };
+  } catch {
+    return { kind: "bridge-down" };
+  }
+
+  try {
+    const tokenRes = await fetchWithTimeout(`${BRIDGE_HTTP_ORIGIN}/token`);
+    const body: { token: string } = await tokenRes.json();
+    return { kind: "ready", token: body.token };
   } catch {
     return { kind: "bridge-down" };
   }
@@ -87,11 +102,13 @@ export function sessionWsUrl(opts: {
   projectId: string;
   projectName: string;
   domain: string;
+  token: string;
 }): string {
   const params = new URLSearchParams({
     projectId: opts.projectId,
     projectName: opts.projectName,
     domain: opts.domain,
+    token: opts.token,
   });
   return `${BRIDGE_WS_ORIGIN}/session?${params.toString()}`;
 }
