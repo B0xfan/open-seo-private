@@ -7,11 +7,16 @@ import { useProjectSummary } from "./useProjectSummary";
 import {
   type BridgeState,
   type ChipCategory,
+  type ChipDefinition,
   checkBridgeState,
   fetchChipCategories,
   renderChipPrompt,
   sessionWsUrl,
 } from "./terminalBridge";
+import { ChipModal } from "./ChipModal";
+import { type ChipModalMap, fetchChipModals } from "./chipModalTypes";
+import { useProjectContextData } from "./useProjectContextData";
+import { buildModalPrompt } from "./promptBuilders";
 
 /**
  * Replaces the old Sam chat route's content for the Chat tab: a real,
@@ -37,6 +42,11 @@ export function TerminalChatPanel({ projectId }: { projectId: string }) {
   // the same kind of friendly message as "bridge not running".
   const [connectError, setConnectError] = useState<string | null>(null);
   const [retryNonce, setRetryNonce] = useState(0);
+  const [chipModals, setChipModals] = useState<ChipModalMap>({});
+  const [openModalChip, setOpenModalChip] = useState<ChipDefinition | null>(
+    null,
+  );
+  const projectContext = useProjectContextData(projectId);
 
   const termContainerRef = useRef<HTMLDivElement>(null);
   const termRef = useRef<XTerm | null>(null);
@@ -63,6 +73,9 @@ export function TerminalChatPanel({ projectId }: { projectId: string }) {
         setActiveCategoryId((current) => current ?? categories[0]?.id ?? null);
       })
       .catch(() => setChipCategories([]));
+    fetchChipModals()
+      .then(setChipModals)
+      .catch(() => setChipModals({}));
   }, [bridgeState.kind]);
 
   // Project switch = fresh session. Simpler than trying to relabel a
@@ -285,14 +298,18 @@ export function TerminalChatPanel({ projectId }: { projectId: string }) {
                 type="button"
                 className="tooltip rounded-full border border-base-300 bg-base-200 px-2.5 py-1 text-xs hover:bg-base-300"
                 data-tip={chip.tooltip}
-                onClick={() =>
-                  typeIntoTerminal(
-                    renderChipPrompt(chip, {
-                      domain: project.domain ?? "",
-                      projectName: project.name,
-                    }),
-                  )
-                }
+                onClick={() => {
+                  if (chip.hasModal && chipModals[chip.id]) {
+                    setOpenModalChip(chip);
+                  } else {
+                    typeIntoTerminal(
+                      renderChipPrompt(chip, {
+                        domain: project.domain ?? "",
+                        projectName: project.name,
+                      }),
+                    );
+                  }
+                }}
               >
                 {chip.label}
               </button>
@@ -304,6 +321,34 @@ export function TerminalChatPanel({ projectId }: { projectId: string }) {
       <div className="min-h-0 flex-1 bg-[#1c1c1e] px-2 py-2">
         <div ref={termContainerRef} className="h-full w-full" />
       </div>
+
+      {openModalChip && project && chipModals[openModalChip.id] ? (
+        <ChipModal
+          chipId={openModalChip.id}
+          definition={chipModals[openModalChip.id]}
+          project={{
+            domain: project.domain ?? "",
+            name: project.name,
+            locationCode: project.locationCode,
+            languageCode: project.languageCode,
+          }}
+          currentGoal={projectContext.currentGoal}
+          competitors={projectContext.competitors}
+          onCancel={() => setOpenModalChip(null)}
+          onSubmit={(values) => {
+            // "site" always means the open project's domain — set here
+            // rather than trusting a field of the same name in the modal
+            // config, so a modal like Outrank (no visible "site" field at
+            // all) still gets it right.
+            const text = buildModalPrompt(openModalChip.id, {
+              ...values,
+              site: project.domain ?? "",
+            });
+            typeIntoTerminal(text);
+            setOpenModalChip(null);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

@@ -74,6 +74,8 @@ export type ChipDefinition = {
   skill: string | null;
   prompt: string;
   leaveOpenForUser?: boolean;
+  /** True for the 8 chips that open a pop-up form first (all but Audit). */
+  hasModal?: boolean;
 };
 
 export type ChipCategory = {

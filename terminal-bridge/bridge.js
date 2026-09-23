@@ -159,6 +159,7 @@ function sanitizeText(value, maxLen) {
 }
 
 const CHIPS_PATH = path.join(__dirname, "chips.json");
+const CHIP_MODALS_PATH = path.join(__dirname, "chipModals.json");
 const WORK_ROOT = path.join(
   os.homedir(),
   "Library",
@@ -344,6 +345,15 @@ const server = http.createServer((req, res) => {
   if (url.pathname === "/chips") {
     try {
       sendJson(res, 200, readJson(CHIPS_PATH), origin);
+    } catch (e) {
+      sendJson(res, 500, { error: String(e) }, origin);
+    }
+    return;
+  }
+
+  if (url.pathname === "/chip-modals") {
+    try {
+      sendJson(res, 200, readJson(CHIP_MODALS_PATH), origin);
     } catch (e) {
       sendJson(res, 500, { error: String(e) }, origin);
     }

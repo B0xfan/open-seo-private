@@ -9,14 +9,16 @@
           "label": "SEO Strategy",
           "tooltip": "SEO Strategy: build a plan for the project and save it",
           "skill": "claude-seo:seo-plan",
-          "prompt": "Use the seo-plan skill to put together an SEO strategy for {domain} ({projectName}) and save a report to this project."
+          "prompt": "Use the seo-plan skill to put together an SEO strategy for {domain} ({projectName}) and save a report to this project.",
+          "hasModal": true
         },
         {
           "id": "seo-blog",
           "label": "SEO Blog",
           "tooltip": "SEO Blog: draft a blog content brief and save it",
           "skill": "claude-seo:seo-content-brief",
-          "prompt": "Use the seo-content-brief skill to put together a blog content brief for {domain} ({projectName}) and save a report to this project."
+          "prompt": "Use the seo-content-brief skill to put together a blog content brief for {domain} ({projectName}) and save a report to this project.",
+          "hasModal": true
         },
         {
           "id": "outrank",
@@ -24,28 +26,32 @@
           "tooltip": "Outrank: compare you with a competitor and save what to fix",
           "skill": "competitor-analysis",
           "prompt": "Compare {domain} with competitor: ",
-          "leaveOpenForUser": true
+          "leaveOpenForUser": true,
+          "hasModal": true
         },
         {
           "id": "ai-search",
           "label": "AI Search",
           "tooltip": "AI Search: check how the site shows up in AI answers and save it",
           "skill": "claude-seo:seo-geo",
-          "prompt": "Use the seo-geo skill to check how {domain} ({projectName}) shows up in AI search results like AI Overviews and ChatGPT, and save a report to this project."
+          "prompt": "Use the seo-geo skill to check how {domain} ({projectName}) shows up in AI search results like AI Overviews and ChatGPT, and save a report to this project.",
+          "hasModal": true
         },
         {
           "id": "schema",
           "label": "Schema",
           "tooltip": "Schema: check the site's structured data and save what's missing",
           "skill": "claude-seo:seo-schema",
-          "prompt": "Use the seo-schema skill to check schema markup on {domain} ({projectName}) and save a report to this project."
+          "prompt": "Use the seo-schema skill to check schema markup on {domain} ({projectName}) and save a report to this project.",
+          "hasModal": true
         },
         {
           "id": "refresh",
           "label": "Refresh",
           "tooltip": "Refresh: re-run the last check and compare it with the previous report",
           "skill": null,
-          "prompt": "Look at the most recent report saved for this project, re-run that same check on {domain} ({projectName}), and save a new report comparing the results to the previous one."
+          "prompt": "Look at the most recent report saved for this project, re-run that same check on {domain} ({projectName}), and save a new report comparing the results to the previous one.",
+          "hasModal": true
         },
         {
           "id": "audit",
@@ -59,14 +65,16 @@
           "label": "Keywords",
           "tooltip": "Keywords: research keyword ideas and save the good ones",
           "skill": "keyword-research",
-          "prompt": "Use the keyword-research skill to find keyword ideas for {domain} ({projectName}) and save the good ones to this project."
+          "prompt": "Use the keyword-research skill to find keyword ideas for {domain} ({projectName}) and save the good ones to this project.",
+          "hasModal": true
         },
         {
           "id": "local",
           "label": "Local",
           "tooltip": "Local: check local/Google Business Profile signals and save a report",
           "skill": "local-seo",
-          "prompt": "Use the local-seo skill to check local search and Google Business Profile signals for {domain} ({projectName}) and save a report to this project."
+          "prompt": "Use the local-seo skill to check local search and Google Business Profile signals for {domain} ({projectName}) and save a report to this project.",
+          "hasModal": true
         }
       ]
     }

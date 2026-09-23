@@ -1,0 +1,151 @@
+{
+  "seo-strategy": {
+    "title": "Build an SEO strategy",
+    "skillLabel": "seo-plan",
+    "submitLabel": "Build the plan",
+    "fields": [
+      { "key": "site", "label": "Site", "type": "readonly", "source": "domain" },
+      {
+        "key": "industry",
+        "label": "Business type",
+        "type": "select",
+        "required": true,
+        "options": ["Local service", "SaaS", "E-commerce", "Publisher", "Agency", "Generic"],
+        "default": "Local service"
+      },
+      {
+        "key": "goal",
+        "label": "Main goal",
+        "type": "text",
+        "required": true,
+        "source": "currentGoal"
+      },
+      {
+        "key": "timeframe",
+        "label": "Time frame",
+        "type": "select",
+        "required": true,
+        "options": ["3 months", "6 months", "12 months"],
+        "default": "6 months"
+      }
+    ]
+  },
+  "seo-blog": {
+    "title": "Write a content brief",
+    "skillLabel": "seo-content-brief",
+    "submitLabel": "Write the brief",
+    "fields": [
+      { "key": "topic", "label": "Topic or keyword", "type": "text", "required": true },
+      {
+        "key": "pageType",
+        "label": "Page type",
+        "type": "select",
+        "required": true,
+        "options": ["Blog post", "Service page", "Product page", "Comparison page", "Location page"],
+        "default": "Blog post"
+      },
+      {
+        "key": "mode",
+        "label": "Mode",
+        "type": "select",
+        "required": true,
+        "options": ["New page", "Improve an existing page"],
+        "default": "New page"
+      },
+      {
+        "key": "existingUrl",
+        "label": "Existing page URL",
+        "type": "text",
+        "showIf": { "field": "mode", "equals": "Improve an existing page" }
+      }
+    ]
+  },
+  "outrank": {
+    "title": "Compare against a competitor",
+    "skillLabel": "competitor-analysis",
+    "submitLabel": "Compare us",
+    "fields": [
+      {
+        "key": "competitor",
+        "label": "Competitor",
+        "type": "competitor",
+        "required": true
+      },
+      { "key": "focus", "label": "Focus (optional)", "type": "text" }
+    ]
+  },
+  "ai-search": {
+    "title": "Check AI search readiness",
+    "skillLabel": "seo-geo",
+    "submitLabel": "Check AI search",
+    "fields": [
+      {
+        "key": "pageOrTopic",
+        "label": "Page or topic",
+        "type": "text",
+        "required": true,
+        "source": "domain"
+      },
+      { "key": "country", "label": "Country", "type": "location", "required": true },
+      { "key": "language", "label": "Language", "type": "language", "required": true, "dependsOn": "country" }
+    ]
+  },
+  "schema": {
+    "title": "Check structured data",
+    "skillLabel": "seo-schema",
+    "submitLabel": "Check schema",
+    "fields": [
+      { "key": "pageUrl", "label": "Page URL", "type": "text", "required": true, "source": "domain" },
+      {
+        "key": "focus",
+        "label": "Focus",
+        "type": "select",
+        "required": true,
+        "options": ["Auto-detect", "LocalBusiness", "Product", "Article", "Organization", "Q&A page"],
+        "default": "Auto-detect"
+      }
+    ]
+  },
+  "refresh": {
+    "title": "Check what's changed",
+    "skillLabel": "seo-drift",
+    "submitLabel": "Run the check",
+    "fields": [
+      { "key": "pageUrl", "label": "Page URL", "type": "text", "required": true, "source": "domain" },
+      {
+        "key": "action",
+        "label": "Action",
+        "type": "select",
+        "required": true,
+        "options": ["Compare to last check", "Save a new starting point", "Show what's changed over time"],
+        "default": "Compare to last check"
+      }
+    ]
+  },
+  "keywords": {
+    "title": "Find keyword opportunities",
+    "skillLabel": "keyword-research",
+    "submitLabel": "Find keywords",
+    "fields": [
+      { "key": "topics", "label": "Topics or products", "type": "text", "required": true },
+      { "key": "country", "label": "Country", "type": "location", "required": true },
+      { "key": "language", "label": "Language", "type": "language", "required": true, "dependsOn": "country" },
+      {
+        "key": "useGsc",
+        "label": "Use Search Console data if connected",
+        "type": "checkbox",
+        "default": true
+      }
+    ]
+  },
+  "local": {
+    "title": "Check local / Maps visibility",
+    "skillLabel": "local-seo",
+    "submitLabel": "Check local visibility",
+    "fields": [
+      { "key": "businessName", "label": "Business name", "type": "text", "required": true, "source": "projectName" },
+      { "key": "area", "label": "Area", "type": "text", "required": true, "source": "countryName" },
+      { "key": "phrases", "label": "Phrases customers search", "type": "text", "required": true }
+    ]
+  }
+}
