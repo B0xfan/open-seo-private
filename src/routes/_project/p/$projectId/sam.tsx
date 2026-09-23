@@ -1,9 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
-import { SamChat } from "@/client/features/sam/SamChat";
+import { TerminalChatPanel } from "@/client/features/terminal-chat/TerminalChatPanel";
 
 const samSearchSchema = z.object({
-  // Active session id. Omitted until a session is selected/created.
+  // Active session id. Kept for URL/back-compat with the Sam chat this
+  // route used to render; unused by the terminal, which has one live
+  // session per open project rather than saved session ids.
   s: z.string().optional(),
 });
 
@@ -14,6 +16,5 @@ export const Route = createFileRoute("/_project/p/$projectId/sam")({
 
 function SamRoute() {
   const { projectId } = Route.useParams();
-  const { s } = Route.useSearch();
-  return <SamChat projectId={projectId} activeSessionId={s} />;
+  return <TerminalChatPanel projectId={projectId} />;
 }

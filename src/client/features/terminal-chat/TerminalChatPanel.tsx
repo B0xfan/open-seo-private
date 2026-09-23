@@ -1,0 +1,287 @@
+import { useEffect, useRef, useState } from "react";
+import { Terminal as XTerm } from "@xterm/xterm";
+import { FitAddon } from "@xterm/addon-fit";
+import "@xterm/xterm/css/xterm.css";
+import { Lock, RefreshCw } from "lucide-react";
+import { useProjectSummary } from "./useProjectSummary";
+import {
+  type BridgeState,
+  type ChipCategory,
+  checkBridgeState,
+  fetchChipCategories,
+  renderChipPrompt,
+  sessionWsUrl,
+} from "./terminalBridge";
+
+/**
+ * Replaces the old Sam chat route's content for the Chat tab: a real,
+ * unmodified Claude Code terminal running on John's Mac (his own
+ * subscription, his own skills/plugins), bound to whichever project is
+ * currently open. The Sam code (SamChat, SamBetaGate, etc.) is untouched —
+ * this route just stops pointing at it.
+ */
+export function TerminalChatPanel({ projectId }: { projectId: string }) {
+  const project = useProjectSummary(projectId);
+  const [bridgeState, setBridgeState] = useState<BridgeState>({
+    kind: "checking",
+  });
+  const [chipCategories, setChipCategories] = useState<ChipCategory[]>([]);
+  const [activeCategoryId, setActiveCategoryId] = useState<string | null>(
+    null,
+  );
+  const [categoryMenuOpen, setCategoryMenuOpen] = useState(false);
+
+  const termContainerRef = useRef<HTMLDivElement>(null);
+  const termRef = useRef<XTerm | null>(null);
+  const fitRef = useRef<FitAddon | null>(null);
+  const wsRef = useRef<WebSocket | null>(null);
+
+  // Re-checked whenever the panel mounts (e.g. switching back to the Chat
+  // tab) so a bridge that came up/down in the meantime is reflected.
+  useEffect(() => {
+    let cancelled = false;
+    checkBridgeState().then((state) => {
+      if (!cancelled) setBridgeState(state);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId]);
+
+  useEffect(() => {
+    if (bridgeState.kind !== "ready") return;
+    fetchChipCategories()
+      .then((categories) => {
+        setChipCategories(categories);
+        setActiveCategoryId((current) => current ?? categories[0]?.id ?? null);
+      })
+      .catch(() => setChipCategories([]));
+  }, [bridgeState.kind]);
+
+  // Project switch = fresh session. Simpler than trying to relabel a
+  // continuing session mid-conversation, and matches what "New chat" already
+  // means elsewhere in OpenSEO.
+  useEffect(() => {
+    if (bridgeState.kind !== "ready" || !project || !termContainerRef.current)
+      return;
+
+    const term = new XTerm({
+      convertEol: true,
+      fontSize: 13,
+      fontFamily:
+        '"SF Mono", Menlo, Consolas, "Liberation Mono", monospace',
+      theme: { background: "#1c1c1e" },
+      cursorBlink: true,
+    });
+    const fit = new FitAddon();
+    term.loadAddon(fit);
+    term.open(termContainerRef.current);
+    fit.fit();
+    term.focus();
+    termRef.current = term;
+    fitRef.current = fit;
+
+    const ws = new WebSocket(
+      sessionWsUrl({
+        projectId,
+        projectName: project.name,
+        domain: project.domain ?? "",
+      }),
+    );
+    wsRef.current = ws;
+
+    ws.onmessage = (event) => {
+      const msg = JSON.parse(event.data);
+      if (msg.type === "data") term.write(msg.data);
+      else if (msg.type === "exit")
+        term.write(`\r\n\r\n[session ended]\r\n`);
+      else if (msg.type === "error")
+        term.write(`\r\n\r\n[bridge error] ${msg.message}\r\n`);
+    };
+
+    const inputDisposable = term.onData((data) => {
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: "input", data }));
+      }
+    });
+
+    const resizeObserver = new ResizeObserver(() => {
+      fit.fit();
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.send(
+          JSON.stringify({ type: "resize", cols: term.cols, rows: term.rows }),
+        );
+      }
+    });
+    resizeObserver.observe(termContainerRef.current);
+
+    return () => {
+      resizeObserver.disconnect();
+      inputDisposable.dispose();
+      ws.close();
+      term.dispose();
+      termRef.current = null;
+      fitRef.current = null;
+      wsRef.current = null;
+    };
+    // A change in projectId (or the project data resolving) intentionally
+    // tears down and re-opens a fresh session — see comment above.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bridgeState.kind, projectId, project?.name, project?.domain]);
+
+  function typeIntoTerminal(text: string) {
+    const ws = wsRef.current;
+    const term = termRef.current;
+    if (!ws || ws.readyState !== WebSocket.OPEN || !term) return;
+    ws.send(JSON.stringify({ type: "input", data: text }));
+    term.focus();
+  }
+
+  if (bridgeState.kind === "checking") {
+    return (
+      <div className="flex h-full items-center justify-center text-sm text-base-content/50">
+        Checking for the terminal…
+      </div>
+    );
+  }
+
+  if (bridgeState.kind === "bridge-down") {
+    return (
+      <SignInLikeMessage
+        icon={<RefreshCw className="size-5" />}
+        title="The terminal isn't running"
+        body="OpenSEO couldn't reach the terminal helper on this Mac. Start (or restart) OpenSEO and try again."
+        actionLabel="Try again"
+        onAction={() => checkBridgeState().then(setBridgeState)}
+      />
+    );
+  }
+
+  if (bridgeState.kind === "not-signed-in") {
+    return (
+      <SignInLikeMessage
+        icon={<Lock className="size-5" />}
+        title="Sign in to Claude Code"
+        body="To chat here, Claude needs to be signed in on this Mac first. Open a Terminal, run `claude`, and sign in — this only has to be done once."
+        actionLabel="I've signed in — check again"
+        onAction={() => checkBridgeState().then(setBridgeState)}
+      />
+    );
+  }
+
+  const activeCategory =
+    chipCategories.find((c) => c.id === activeCategoryId) ?? chipCategories[0];
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="flex items-center justify-between border-b border-base-300 bg-base-100 px-4 py-2">
+        <div className="flex items-center gap-2 text-sm font-semibold">
+          <span className="flex size-[18px] items-center justify-center rounded bg-neutral text-[11px] font-bold text-neutral-content">
+            C
+          </span>
+          Claude Code
+          {project ? ` · ${project.name}` : null}
+        </div>
+        <span className="rounded-full border border-base-300 bg-base-200 px-2.5 py-0.5 text-xs text-base-content/60">
+          Saves results to this project
+        </span>
+      </div>
+
+      <div className="min-h-0 flex-1 bg-[#1c1c1e] px-2 py-2">
+        <div ref={termContainerRef} className="h-full w-full" />
+      </div>
+
+      {chipCategories.length > 0 && project ? (
+        <div className="border-t border-base-300 bg-base-100 px-3 pt-2 pb-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {chipCategories.length > 1 ? (
+              <div className="dropdown">
+                <button
+                  type="button"
+                  className="btn btn-xs rounded-full bg-base-300 font-semibold"
+                  onClick={() => setCategoryMenuOpen((open) => !open)}
+                >
+                  {activeCategory?.label ?? "Category"} ▾
+                </button>
+                {categoryMenuOpen ? (
+                  <ul className="menu dropdown-content z-10 mt-1 w-40 rounded-box bg-base-100 p-1 shadow">
+                    {chipCategories.map((category) => (
+                      <li key={category.id}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveCategoryId(category.id);
+                            setCategoryMenuOpen(false);
+                          }}
+                        >
+                          {category.label}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
+            ) : (
+              <span className="rounded-full bg-base-300 px-3 py-1 text-xs font-semibold">
+                {activeCategory?.label} ▾
+              </span>
+            )}
+            {activeCategory?.chips.map((chip) => (
+              <button
+                key={chip.id}
+                type="button"
+                className="tooltip rounded-full border border-base-300 bg-base-200 px-2.5 py-1 text-xs hover:bg-base-300"
+                data-tip={chip.tooltip}
+                onClick={() =>
+                  typeIntoTerminal(
+                    renderChipPrompt(chip, {
+                      domain: project.domain ?? "",
+                      projectName: project.name,
+                    }),
+                  )
+                }
+              >
+                {chip.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function SignInLikeMessage({
+  icon,
+  title,
+  body,
+  actionLabel,
+  onAction,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  body: string;
+  actionLabel: string;
+  onAction: () => void;
+}) {
+  return (
+    <div className="flex h-full items-center justify-center px-6 py-8">
+      <div className="w-full max-w-sm rounded-2xl border border-base-300 bg-base-100 p-6 text-center">
+        <div className="mx-auto flex size-10 items-center justify-center rounded-full bg-base-300 text-base-content/70">
+          {icon}
+        </div>
+        <h3 className="mt-4 text-base font-semibold">{title}</h3>
+        <p className="mt-2 text-sm leading-relaxed text-base-content/70">
+          {body}
+        </p>
+        <button
+          type="button"
+          className="btn btn-primary btn-sm mt-5"
+          onClick={onAction}
+        >
+          {actionLabel}
+        </button>
+      </div>
+    </div>
+  );
+}
