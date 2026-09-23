@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Terminal as XTerm } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
-import { Lock, RefreshCw } from "lucide-react";
+import { Lock, RefreshCw, TriangleAlert } from "lucide-react";
 import { useProjectSummary } from "./useProjectSummary";
 import {
   type BridgeState,
@@ -30,6 +30,13 @@ export function TerminalChatPanel({ projectId }: { projectId: string }) {
     null,
   );
   const [categoryMenuOpen, setCategoryMenuOpen] = useState(false);
+  // Set when the WebSocket to the bridge closes/errors before the session
+  // ever produced anything (a stale client talking to a newer bridge that
+  // rejected it, the bridge restarting mid-connect, etc). Previously this
+  // case left a blank terminal with just a blinking cursor — now it shows
+  // the same kind of friendly message as "bridge not running".
+  const [connectError, setConnectError] = useState<string | null>(null);
+  const [retryNonce, setRetryNonce] = useState(0);
 
   const termContainerRef = useRef<HTMLDivElement>(null);
   const termRef = useRef<XTerm | null>(null);
@@ -46,7 +53,7 @@ export function TerminalChatPanel({ projectId }: { projectId: string }) {
     return () => {
       cancelled = true;
     };
-  }, [projectId]);
+  }, [projectId, retryNonce]);
 
   useEffect(() => {
     if (bridgeState.kind !== "ready") return;
@@ -64,6 +71,9 @@ export function TerminalChatPanel({ projectId }: { projectId: string }) {
   useEffect(() => {
     if (bridgeState.kind !== "ready" || !project || !termContainerRef.current)
       return;
+
+    setConnectError(null);
+    let gotAnySessionData = false;
 
     const term = new XTerm({
       convertEol: true,
@@ -91,13 +101,47 @@ export function TerminalChatPanel({ projectId }: { projectId: string }) {
     );
     wsRef.current = ws;
 
+    // The PTY starts at a fixed 80x30 on the bridge; without telling it the
+    // real size as soon as the socket opens, `claude` draws for a terminal
+    // size that doesn't match what xterm.js is about to show. Sending this
+    // immediately (rather than waiting for the first ResizeObserver tick)
+    // avoids a garbled or seemingly-frozen first paint.
+    ws.onopen = () => {
+      fit.fit();
+      ws.send(
+        JSON.stringify({ type: "resize", cols: term.cols, rows: term.rows }),
+      );
+    };
+
     ws.onmessage = (event) => {
       const msg = JSON.parse(event.data);
-      if (msg.type === "data") term.write(msg.data);
-      else if (msg.type === "exit")
+      if (msg.type === "data") {
+        gotAnySessionData = true;
+        term.write(msg.data);
+      } else if (msg.type === "ready") {
+        gotAnySessionData = true;
+      } else if (msg.type === "exit") {
         term.write(`\r\n\r\n[session ended]\r\n`);
-      else if (msg.type === "error")
+      } else if (msg.type === "error") {
         term.write(`\r\n\r\n[bridge error] ${msg.message}\r\n`);
+        setConnectError(msg.message);
+      }
+    };
+
+    ws.onerror = () => {
+      setConnectError(
+        "Couldn't open a connection to the terminal helper.",
+      );
+    };
+
+    ws.onclose = (event) => {
+      if (!gotAnySessionData) {
+        setConnectError(
+          event.code === 1006
+            ? "The terminal helper closed the connection unexpectedly. It may need restarting."
+            : "The terminal session didn't start.",
+        );
+      }
     };
 
     const inputDisposable = term.onData((data) => {
@@ -128,7 +172,7 @@ export function TerminalChatPanel({ projectId }: { projectId: string }) {
     // A change in projectId (or the project data resolving) intentionally
     // tears down and re-opens a fresh session — see comment above.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bridgeState.kind, projectId, project?.name, project?.domain]);
+  }, [bridgeState.kind, projectId, project?.name, project?.domain, retryNonce]);
 
   function typeIntoTerminal(text: string) {
     const ws = wsRef.current;
@@ -170,6 +214,18 @@ export function TerminalChatPanel({ projectId }: { projectId: string }) {
     );
   }
 
+  if (connectError) {
+    return (
+      <SignInLikeMessage
+        icon={<TriangleAlert className="size-5" />}
+        title="Couldn't start the terminal session"
+        body={connectError}
+        actionLabel="Try again"
+        onAction={() => setRetryNonce((n) => n + 1)}
+      />
+    );
+  }
+
   const activeCategory =
     chipCategories.find((c) => c.id === activeCategoryId) ?? chipCategories[0];
 
@@ -188,12 +244,8 @@ export function TerminalChatPanel({ projectId }: { projectId: string }) {
         </span>
       </div>
 
-      <div className="min-h-0 flex-1 bg-[#1c1c1e] px-2 py-2">
-        <div ref={termContainerRef} className="h-full w-full" />
-      </div>
-
       {chipCategories.length > 0 && project ? (
-        <div className="border-t border-base-300 bg-base-100 px-3 pt-2 pb-1">
+        <div className="border-b border-base-300 bg-base-100 px-3 pt-2 pb-1">
           <div className="flex flex-wrap items-center gap-1.5">
             {chipCategories.length > 1 ? (
               <div className="dropdown">
@@ -248,6 +300,10 @@ export function TerminalChatPanel({ projectId }: { projectId: string }) {
           </div>
         </div>
       ) : null}
+
+      <div className="min-h-0 flex-1 bg-[#1c1c1e] px-2 py-2">
+        <div ref={termContainerRef} className="h-full w-full" />
+      </div>
     </div>
   );
 }
