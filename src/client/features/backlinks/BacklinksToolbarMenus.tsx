@@ -1,97 +1,66 @@
-import { useState } from "react";
 import {
   ChevronDown,
-  Download,
   Gauge,
+  Link2,
   MoreHorizontal,
   ShieldAlert,
-  Sheet,
   Target,
 } from "lucide-react";
-import type { CsvValue } from "@/client/lib/csv";
-import { exportTableToSheets } from "@/client/lib/exportToSheets";
-import type { BacklinksRow, BacklinksSearchState } from "./backlinksPageTypes";
-import { exportBacklinksTabCsv } from "./export";
+import { Button } from "@/client/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/client/components/ui/dropdown-menu";
+import { Spinner } from "@/client/components/ui/spinner";
+import { DEFAULT_BACKLINKS_SPAM_THRESHOLD } from "@/types/schemas/backlinks";
+import type { BacklinksRow } from "./backlinksPageTypes";
 import { normalizeDisavowDomain } from "./exportDisavow";
 
-export function BacklinksExportMenu({
-  activeTab,
-  exportTarget,
-  headers,
-  rows,
+export function BacklinksBestLinksMenu({
+  hideSpam,
+  onHideSpamChange,
 }: {
-  activeTab: BacklinksSearchState["tab"];
-  exportTarget: string;
-  headers: string[];
-  rows: CsvValue[][];
+  hideSpam: boolean;
+  onHideSpamChange: (hideSpam: boolean) => void;
 }) {
-  const [isExportingSheets, setIsExportingSheets] = useState(false);
-  const canExport = rows.length > 0 && !isExportingSheets;
-
-  const handleExportToSheets = async () => {
-    if (!canExport) return;
-    setIsExportingSheets(true);
-    try {
-      await exportTableToSheets({
-        headers,
-        rows,
-        feature: `backlinks_${activeTab}`,
-      });
-    } finally {
-      setIsExportingSheets(false);
-    }
-  };
-
   return (
-    <div className="dropdown dropdown-end">
-      <div
-        tabIndex={0}
-        role="button"
-        className={`btn btn-sm btn-ghost gap-1 ${rows.length === 0 ? "btn-disabled" : ""}`}
-        aria-label="Export backlinks table"
-      >
-        <Download className="size-4" />
-        Export
-        <ChevronDown className="size-3 opacity-60" />
-      </div>
-      <ul
-        tabIndex={0}
-        role="menu"
-        className="dropdown-content z-10 menu p-2 shadow-lg bg-base-100 border border-base-300 rounded-box w-56"
-      >
-        <li>
-          <button
-            type="button"
-            onClick={() => void handleExportToSheets()}
-            disabled={!canExport}
-          >
-            {isExportingSheets ? (
-              <span className="loading loading-spinner loading-xs" />
-            ) : (
-              <Sheet className="size-4" />
-            )}
-            Export to Sheets
-          </button>
-        </li>
-        <li>
-          <button
-            type="button"
-            onClick={() =>
-              exportBacklinksTabCsv({
-                tab: activeTab,
-                target: exportTarget,
-                headers,
-                rows,
-              })
-            }
-            disabled={rows.length === 0}
-          >
-            <Download className="size-4" />
-            Export CSV
-          </button>
-        </li>
-      </ul>
-    </div>
+    <DropdownMenu>
+      <DropdownMenuTrigger render={<Button variant="ghost" size="sm" />}>
+        <Link2 data-icon="inline-start" />
+        Best links: {hideSpam ? "On" : "Off"}
+        <ChevronDown data-icon="inline-end" className="opacity-60" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-72">
+        <DropdownMenuRadioGroup
+          value={hideSpam ? "best" : "all"}
+          onValueChange={(value) => onHideSpamChange(value === "best")}
+        >
+          <DropdownMenuRadioItem value="best">
+            <span>
+              <span className="block">Best links only</span>
+              <span className="block text-xs text-muted-foreground">
+                Scores below {DEFAULT_BACKLINKS_SPAM_THRESHOLD} or unknown
+              </span>
+            </span>
+          </DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="all">
+            <span>
+              <span className="block">All links (spammy included)</span>
+              <span className="block text-xs text-muted-foreground">
+                Includes scores {DEFAULT_BACKLINKS_SPAM_THRESHOLD} or higher
+              </span>
+            </span>
+          </DropdownMenuRadioItem>
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -105,38 +74,30 @@ export function BacklinksActionsMenu({
   ratableDomains: string[];
 }) {
   return (
-    <div className="dropdown dropdown-end">
-      <div
-        tabIndex={0}
-        role="button"
-        className="btn btn-sm btn-ghost btn-square"
-        aria-label="Backlinks table actions"
-        title="Backlinks table actions"
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Backlinks table actions"
+            title="Backlinks table actions"
+          />
+        }
       >
-        <MoreHorizontal className="size-4" />
-      </div>
-      <ul
-        tabIndex={0}
-        role="menu"
-        className="dropdown-content z-10 menu p-2 shadow-lg bg-base-100 border border-base-300 rounded-box w-52"
-      >
-        <li>
-          <button
-            type="button"
-            onClick={() => void loadRatings(ratableDomains)}
-            disabled={isLoadingRatings}
-            title="Look up Ahrefs Domain Rating for each domain in the table"
-          >
-            {isLoadingRatings ? (
-              <span className="loading loading-spinner loading-xs" />
-            ) : (
-              <Gauge className="size-4" />
-            )}
-            Ahrefs DR
-          </button>
-        </li>
-      </ul>
-    </div>
+        <MoreHorizontal />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-52">
+        <DropdownMenuItem
+          onClick={() => void loadRatings(ratableDomains)}
+          disabled={isLoadingRatings}
+          title="Look up Ahrefs Domain Rating for each domain in the table"
+        >
+          {isLoadingRatings ? <Spinner /> : <Gauge />}
+          Ahrefs DR
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -153,9 +114,9 @@ export function BacklinksDisavowButton({
 }) {
   const disabled = selectedCount === 0;
   return (
-    <button
-      type="button"
-      className="btn btn-sm btn-outline gap-1"
+    <Button
+      variant="outline"
+      size="sm"
       disabled={disabled}
       onClick={onExport}
       title={
@@ -164,10 +125,10 @@ export function BacklinksDisavowButton({
           : "Export a Google-format disavow file for the selected domains"
       }
     >
-      <ShieldAlert className="size-4" />
+      <ShieldAlert data-icon="inline-start" />
       Export disavow file
       {selectedCount > 0 ? ` (${selectedCount})` : ""}
-    </button>
+    </Button>
   );
 }
 
@@ -200,70 +161,51 @@ export function BacklinksSelectMenu({
   const all = domainsWhere(() => true);
 
   return (
-    <div className="dropdown">
-      <div
-        tabIndex={0}
-        role="button"
-        className="btn btn-ghost btn-sm gap-1.5"
-        aria-label="Quick select backlinks"
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label="Quick select backlinks"
+          />
+        }
       >
-        <Target className="size-3.5" />
+        <Target data-icon="inline-start" />
         Select
-        <ChevronDown className="size-3 opacity-60" />
-      </div>
-      <ul
-        tabIndex={0}
-        role="menu"
-        className="dropdown-content z-10 menu p-2 shadow-lg bg-base-100 border border-base-300 rounded-box w-56"
-      >
-        <li className="menu-title">
-          <span>Quick select</span>
-        </li>
-        <li>
-          <button
-            type="button"
+        <ChevronDown data-icon="inline-end" className="opacity-60" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-56">
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>Quick select</DropdownMenuLabel>
+          <DropdownMenuItem
             onClick={() => onSelectDomains(spam70)}
             disabled={spam70.length === 0}
           >
             Spam score ≥ 70 ({spam70.length})
-          </button>
-        </li>
-        <li>
-          <button
-            type="button"
+          </DropdownMenuItem>
+          <DropdownMenuItem
             onClick={() => onSelectDomains(spam60)}
             disabled={spam60.length === 0}
           >
             Spam score ≥ 60 ({spam60.length})
-          </button>
-        </li>
-        <li>
-          <button
-            type="button"
+          </DropdownMenuItem>
+          <DropdownMenuItem
             onClick={() => onSelectDomains(da10)}
             disabled={da10.length === 0}
           >
             DA ≤ 10 ({da10.length})
-          </button>
-        </li>
-        <li>
-          <hr className="my-1 border-base-300" />
-        </li>
-        <li>
-          <button
-            type="button"
-            onClick={() => onSelectDomains(all)}
-            disabled={all.length === 0}
-          >
-            Select all ({all.length})
-          </button>
-        </li>
-        <li>
-          <button type="button" onClick={onClear}>
-            Clear selection
-          </button>
-        </li>
-      </ul>
-    </div>
+          </DropdownMenuItem>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          onClick={() => onSelectDomains(all)}
+          disabled={all.length === 0}
+        >
+          Select all ({all.length})
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={onClear}>Clear selection</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
