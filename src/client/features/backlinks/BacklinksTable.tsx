@@ -1,10 +1,10 @@
 import { useMemo } from "react";
-import type { OnChangeFn, SortingState } from "@tanstack/react-table";
+import type { OnChangeFn, Row, SortingState } from "@tanstack/react-table";
 import {
-  AppDataTable,
-  useAppTable,
-} from "@/client/components/table/AppDataTable";
-import { EmptyTableState } from "./BacklinksPageEmptyTableState";
+  DataTable,
+  useDataTable,
+  type DataTableFrameProps,
+} from "@/client/components/table/DataTable";
 import {
   buildBacklinksColumns,
   type BacklinksDisplayRow,
@@ -76,6 +76,24 @@ function buildDisplayRows(
   return out;
 }
 
+function tintExpandedRow(row: Row<BacklinksDisplayRow>) {
+  const displayRow = row.original;
+  return displayRow.kind !== "link" || displayRow.depth > 0
+    ? "bg-muted/50"
+    : undefined;
+}
+
+function tintSelectedRow(
+  row: Row<BacklinksDisplayRow>,
+  selectedDomains: ReadonlySet<string>,
+) {
+  const displayRow = row.original;
+  if (displayRow.kind !== "link" || !displayRow.row.domainFrom) return;
+  return selectedDomains.has(normalizeDisavowDomain(displayRow.row.domainFrom))
+    ? "bg-primary/5"
+    : undefined;
+}
+
 export function BacklinksTable({
   rows,
   domainRatings,
@@ -83,15 +101,17 @@ export function BacklinksTable({
   onSortingChange,
   expansion,
   selection,
-}: {
+  ...frame
+}: DataTableFrameProps & {
   rows: BacklinksRow[];
   domainRatings: DomainRatings | null;
   sorting: SortingState;
   onSortingChange: OnChangeFn<SortingState>;
   /** Present in the one-per-domain view; null when listing all links. */
   expansion: BacklinksDomainExpansion | null;
-  /** Domain-level selection for the disavow-file export. */
-  selection: {
+  /** Domain-level selection for the disavow-file export; omit for no
+   * checkbox column. */
+  selection?: {
     selectedDomains: ReadonlySet<string>;
     onToggleDomain: (domain: string) => void;
     onSelectAll: (checked: boolean) => void;
@@ -109,8 +129,8 @@ export function BacklinksTable({
     ],
     [rows],
   );
-  const selectionState = useMemo<BacklinksSelectionState>(
-    () => ({ ...selection, allDomains }),
+  const selectionState = useMemo<BacklinksSelectionState | undefined>(
+    () => (selection ? { ...selection, allDomains } : undefined),
     [selection, allDomains],
   );
   const columns = useMemo(
@@ -119,7 +139,19 @@ export function BacklinksTable({
         domainRatings,
         expansion?.toggleDomain,
         selectionState,
-      ),
+      ).map((column) => ({
+        ...column,
+        // Tints a domain's expanded links and its status row, and highlights
+        // rows selected for the disavow export.
+        meta: {
+          ...column.meta,
+          cellClassName: (row: Row<BacklinksDisplayRow>) =>
+            tintExpandedRow(row) ??
+            (selectionState
+              ? tintSelectedRow(row, selectionState.selectedDomains)
+              : undefined),
+        },
+      })),
     [domainRatings, expansion?.toggleDomain, selectionState],
   );
   const displayRows = useMemo(
@@ -127,7 +159,7 @@ export function BacklinksTable({
     [rows, expansion],
   );
 
-  const table = useAppTable({
+  const table = useDataTable({
     data: displayRows,
     columns,
     state: { sorting },
@@ -135,25 +167,11 @@ export function BacklinksTable({
     manualSorting: true,
   });
 
-  if (rows.length === 0) {
-    return <EmptyTableState label="No backlinks match this filter." />;
-  }
-
   return (
-    <AppDataTable
+    <DataTable
       table={table}
-      fixedLayout
-      getRowClassName={(row) => {
-        if (row.original.kind !== "link" || row.original.depth > 0) {
-          return "bg-base-200/30";
-        }
-        const domain = row.original.row.domainFrom
-          ? normalizeDisavowDomain(row.original.row.domainFrom)
-          : null;
-        return domain && selection.selectedDomains.has(domain)
-          ? "bg-primary/5 border-l-2 border-l-primary"
-          : undefined;
-      }}
+      empty={{ title: "No backlinks found for this target." }}
+      {...frame}
     />
   );
 }

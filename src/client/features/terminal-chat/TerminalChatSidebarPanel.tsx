@@ -5,7 +5,7 @@
 // untouched in ./SamSidebarPanel for when it's used elsewhere.
 export function TerminalChatSidebarPanel() {
   return (
-    <div className="px-4 py-6 text-center text-xs text-base-content/50">
+    <div className="px-4 py-6 text-center text-xs text-muted-foreground">
       A live terminal session for this project. Switching projects starts a
       fresh one.
     </div>

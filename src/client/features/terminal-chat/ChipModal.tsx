@@ -3,11 +3,19 @@ import {
   LOCATION_OPTIONS,
   getLanguageOptions,
 } from "@/shared/keyword-locations";
+import { XIcon } from "lucide-react";
+import { Button } from "@/client/components/ui/button";
+import { Checkbox } from "@/client/components/ui/checkbox";
+import { Input } from "@/client/components/ui/input";
 import type { ChipModalDefinition, ModalField } from "./chipModalTypes";
 import type { ModalCompetitor } from "./useProjectContextData";
 import type { ModalValues } from "./promptBuilders";
 
 const TYPE_ANOTHER = "__type_another__";
+
+// Native <select> styled to match the shadcn Input (DaisyUI is gone upstream).
+const SELECT_CLASS =
+  "h-9 w-full rounded-lg border border-input bg-background px-2.5 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
 
 function resolveSource(
   source: string | undefined,
@@ -82,7 +90,12 @@ export function ChipModal({
 }: {
   chipId: string;
   definition: ChipModalDefinition;
-  project: { domain: string; name: string; locationCode: number; languageCode: string };
+  project: {
+    domain: string;
+    name: string;
+    locationCode: number;
+    languageCode: string;
+  };
   currentGoal: string;
   competitors: ModalCompetitor[];
   onCancel: () => void;
@@ -159,12 +172,12 @@ export function ChipModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
-      <div className="relative w-full max-w-sm rounded-2xl border border-base-300 bg-base-100 shadow-xl">
-        <div className="flex items-center gap-2 border-b border-base-300 px-4 py-3">
-          <span className="rounded-full bg-primary px-2.5 py-0.5 text-[11px] font-bold text-primary-content">
+      <div className="relative w-full max-w-sm rounded-2xl border bg-popover text-popover-foreground shadow-xl">
+        <div className="flex items-center gap-2 border-b px-4 py-3">
+          <span className="rounded-full bg-primary px-2.5 py-0.5 text-[11px] font-bold text-primary-foreground">
             {definition.title}
           </span>
-          <span className="text-xs text-base-content/50">
+          <span className="text-xs text-muted-foreground">
             {definition.skillLabel}
           </span>
         </div>
@@ -180,28 +193,28 @@ export function ChipModal({
 
             return (
               <div key={field.key} className="space-y-1">
-                <label className="block text-xs font-semibold text-base-content/60">
+                <label className="block text-xs font-semibold text-muted-foreground">
                   {field.label}
                   {field.required ? (
-                    <span className="ml-0.5 text-error">*</span>
+                    <span className="ml-0.5 text-destructive">*</span>
                   ) : null}
                 </label>
 
                 {field.type === "readonly" ? (
-                  <input
+                  <Input
                     type="text"
                     disabled
                     value={String(values[field.key] ?? "")}
-                    className="input input-sm input-bordered w-full bg-base-200 text-base-content/70"
+                    className="h-9"
                   />
                 ) : null}
 
                 {field.type === "text" ? (
-                  <input
+                  <Input
                     type="text"
                     value={String(values[field.key] ?? "")}
                     onChange={(e) => setValue(field.key, e.target.value)}
-                    className="input input-sm input-bordered w-full"
+                    className="h-9"
                   />
                 ) : null}
 
@@ -209,7 +222,7 @@ export function ChipModal({
                   <select
                     value={String(values[field.key] ?? "")}
                     onChange={(e) => setValue(field.key, e.target.value)}
-                    className="select select-sm select-bordered w-full"
+                    className={SELECT_CLASS}
                   >
                     {(field.options ?? []).map((option) => (
                       <option key={option} value={option}>
@@ -221,11 +234,11 @@ export function ChipModal({
 
                 {field.type === "checkbox" ? (
                   <label className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       checked={values[field.key] === true}
-                      onChange={(e) => setValue(field.key, e.target.checked)}
-                      className="checkbox checkbox-sm"
+                      onCheckedChange={(checked) =>
+                        setValue(field.key, checked)
+                      }
                     />
                     {field.label}
                   </label>
@@ -243,7 +256,7 @@ export function ChipModal({
                           setValue(field.key, e.target.value);
                         }
                       }}
-                      className="select select-sm select-bordered w-full"
+                      className={SELECT_CLASS}
                     >
                       {competitors.map((c) => (
                         <option key={c.id} value={c.domain}>
@@ -253,12 +266,12 @@ export function ChipModal({
                       <option value={TYPE_ANOTHER}>— Type another… —</option>
                     </select>
                   ) : (
-                    <input
+                    <Input
                       type="text"
                       placeholder="competitor domain"
                       value={String(values[field.key] ?? "")}
                       onChange={(e) => setValue(field.key, e.target.value)}
-                      className="input input-sm input-bordered w-full"
+                      className="h-9"
                     />
                   )
                 ) : null}
@@ -267,7 +280,7 @@ export function ChipModal({
                   <select
                     value={String(values[field.key] ?? "")}
                     onChange={(e) => setValue(field.key, e.target.value)}
-                    className="select select-sm select-bordered w-full"
+                    className={SELECT_CLASS}
                   >
                     {LOCATION_OPTIONS.map((option) => (
                       <option key={option.code} value={option.label}>
@@ -277,60 +290,63 @@ export function ChipModal({
                   </select>
                 ) : null}
 
-                {field.type === "language" ? (
-                  (() => {
-                    const dependsOnKey = field.dependsOn;
-                    const selectedCountryLabel = dependsOnKey
-                      ? String(values[dependsOnKey] ?? "")
-                      : "";
-                    const locationForLanguage =
-                      LOCATION_OPTIONS.find(
-                        (o) => o.label === selectedCountryLabel,
-                      ) ?? defaultLocation;
-                    const languageOptions = locationForLanguage
-                      ? getLanguageOptions(locationForLanguage.code)
-                      : [];
-                    return (
-                      <select
-                        value={String(values[field.key] ?? "")}
-                        onChange={(e) => setValue(field.key, e.target.value)}
-                        className="select select-sm select-bordered w-full"
-                      >
-                        {languageOptions.map((option) => (
-                          <option key={option.code} value={option.label}>
-                            {option.label}
-                          </option>
-                        ))}
-                      </select>
-                    );
-                  })()
-                ) : null}
+                {field.type === "language"
+                  ? (() => {
+                      const dependsOnKey = field.dependsOn;
+                      const selectedCountryLabel = dependsOnKey
+                        ? String(values[dependsOnKey] ?? "")
+                        : "";
+                      const locationForLanguage =
+                        LOCATION_OPTIONS.find(
+                          (o) => o.label === selectedCountryLabel,
+                        ) ?? defaultLocation;
+                      const languageOptions = locationForLanguage
+                        ? getLanguageOptions(locationForLanguage.code)
+                        : [];
+                      return (
+                        <select
+                          value={String(values[field.key] ?? "")}
+                          onChange={(e) => setValue(field.key, e.target.value)}
+                          className={SELECT_CLASS}
+                        >
+                          {languageOptions.map((option) => (
+                            <option key={option.code} value={option.label}>
+                              {option.label}
+                            </option>
+                          ))}
+                        </select>
+                      );
+                    })()
+                  : null}
               </div>
             );
           })}
         </div>
 
         <div className="px-4 pb-2">
-          <button
+          <Button
             type="button"
+            size="sm"
             disabled={!isRequiredFilled()}
-            className="btn btn-primary btn-sm btn-block"
+            className="w-full"
             onClick={() => onSubmit(values)}
           >
             {definition.submitLabel}
-          </button>
+          </Button>
         </div>
-        <p className="px-4 pb-3 text-center text-[11px] leading-snug text-base-content/50">
+        <p className="px-4 pb-3 text-center text-[11px] leading-snug text-muted-foreground">
           Adds the request to the chat box. Review it, then press Enter.
         </p>
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="icon-xs"
           aria-label="Close"
           onClick={onCancel}
-          className="btn btn-ghost btn-xs absolute right-3 top-3"
+          className="absolute right-3 top-3"
         >
-          ✕
-        </button>
+          <XIcon />
+        </Button>
       </div>
     </div>
   );

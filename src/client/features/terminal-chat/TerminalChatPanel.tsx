@@ -3,6 +3,18 @@ import { Terminal as XTerm } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
 import { Lock, RefreshCw, TriangleAlert } from "lucide-react";
+import { Button } from "@/client/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/client/components/ui/dropdown-menu";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/client/components/ui/tooltip";
 import { useProjectSummary } from "./useProjectSummary";
 import {
   type BridgeState,
@@ -31,10 +43,7 @@ export function TerminalChatPanel({ projectId }: { projectId: string }) {
     kind: "checking",
   });
   const [chipCategories, setChipCategories] = useState<ChipCategory[]>([]);
-  const [activeCategoryId, setActiveCategoryId] = useState<string | null>(
-    null,
-  );
-  const [categoryMenuOpen, setCategoryMenuOpen] = useState(false);
+  const [activeCategoryId, setActiveCategoryId] = useState<string | null>(null);
   // Set when the WebSocket to the bridge closes/errors before the session
   // ever produced anything (a stale client talking to a newer bridge that
   // rejected it, the bridge restarting mid-connect, etc). Previously this
@@ -91,8 +100,7 @@ export function TerminalChatPanel({ projectId }: { projectId: string }) {
     const term = new XTerm({
       convertEol: true,
       fontSize: 13,
-      fontFamily:
-        '"SF Mono", Menlo, Consolas, "Liberation Mono", monospace',
+      fontFamily: '"SF Mono", Menlo, Consolas, "Liberation Mono", monospace',
       theme: { background: "#1c1c1e" },
       cursorBlink: true,
     });
@@ -142,9 +150,7 @@ export function TerminalChatPanel({ projectId }: { projectId: string }) {
     };
 
     ws.onerror = () => {
-      setConnectError(
-        "Couldn't open a connection to the terminal helper.",
-      );
+      setConnectError("Couldn't open a connection to the terminal helper.");
     };
 
     ws.onclose = (event) => {
@@ -197,7 +203,7 @@ export function TerminalChatPanel({ projectId }: { projectId: string }) {
 
   if (bridgeState.kind === "checking") {
     return (
-      <div className="flex h-full items-center justify-center text-sm text-base-content/50">
+      <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
         Checking for the terminal…
       </div>
     );
@@ -244,75 +250,79 @@ export function TerminalChatPanel({ projectId }: { projectId: string }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex items-center justify-between border-b border-base-300 bg-base-100 px-4 py-2">
+      <div className="flex items-center justify-between border-b bg-background px-4 py-2">
         <div className="flex items-center gap-2 text-sm font-semibold">
-          <span className="flex size-[18px] items-center justify-center rounded bg-neutral text-[11px] font-bold text-neutral-content">
+          <span className="flex size-[18px] items-center justify-center rounded bg-foreground text-[11px] font-bold text-background">
             C
           </span>
           Claude Code
           {project ? ` · ${project.name}` : null}
         </div>
-        <span className="rounded-full border border-base-300 bg-base-200 px-2.5 py-0.5 text-xs text-base-content/60">
+        <span className="rounded-full border bg-muted px-2.5 py-0.5 text-xs text-muted-foreground">
           Saves results to this project
         </span>
       </div>
 
       {chipCategories.length > 0 && project ? (
-        <div className="border-b border-base-300 bg-base-100 px-3 pt-2 pb-1">
+        <div className="border-b bg-background px-3 pt-2 pb-1">
           <div className="flex flex-wrap items-center gap-1.5">
             {chipCategories.length > 1 ? (
-              <div className="dropdown">
-                <button
-                  type="button"
-                  className="btn btn-xs rounded-full bg-base-300 font-semibold"
-                  onClick={() => setCategoryMenuOpen((open) => !open)}
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <Button
+                      variant="secondary"
+                      size="xs"
+                      className="rounded-full font-semibold"
+                    />
+                  }
                 >
                   {activeCategory?.label ?? "Category"} ▾
-                </button>
-                {categoryMenuOpen ? (
-                  <ul className="menu dropdown-content z-10 mt-1 w-40 rounded-box bg-base-100 p-1 shadow">
-                    {chipCategories.map((category) => (
-                      <li key={category.id}>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setActiveCategoryId(category.id);
-                            setCategoryMenuOpen(false);
-                          }}
-                        >
-                          {category.label}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-              </div>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="w-40">
+                  {chipCategories.map((category) => (
+                    <DropdownMenuItem
+                      key={category.id}
+                      onClick={() => setActiveCategoryId(category.id)}
+                    >
+                      {category.label}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
             ) : (
-              <span className="rounded-full bg-base-300 px-3 py-1 text-xs font-semibold">
+              <span className="rounded-full bg-secondary px-3 py-1 text-xs font-semibold">
                 {activeCategory?.label} ▾
               </span>
             )}
             {activeCategory?.chips.map((chip) => (
-              <button
-                key={chip.id}
-                type="button"
-                className="tooltip rounded-full border border-base-300 bg-base-200 px-2.5 py-1 text-xs hover:bg-base-300"
-                data-tip={chip.tooltip}
-                onClick={() => {
-                  if (chip.hasModal && chipModals[chip.id]) {
-                    setOpenModalChip(chip);
-                  } else {
-                    typeIntoTerminal(
-                      renderChipPrompt(chip, {
-                        domain: project.domain ?? "",
-                        projectName: project.name,
-                      }),
-                    );
+              <Tooltip key={chip.id}>
+                <TooltipTrigger
+                  render={
+                    <button
+                      type="button"
+                      className="rounded-full border bg-muted px-2.5 py-1 text-xs hover:bg-accent"
+                    />
                   }
-                }}
-              >
-                {chip.label}
-              </button>
+                  onClick={() => {
+                    if (chip.hasModal && chipModals[chip.id]) {
+                      setOpenModalChip(chip);
+                    } else {
+                      typeIntoTerminal(
+                        renderChipPrompt(chip, {
+                          domain: project.domain ?? "",
+                          projectName: project.name,
+                        }),
+                      );
+                    }
+                  }}
+                >
+                  {chip.label}
+                </TooltipTrigger>
+                {chip.tooltip ? (
+                  <TooltipContent>{chip.tooltip}</TooltipContent>
+                ) : null}
+              </Tooltip>
             ))}
           </div>
         </div>
@@ -368,21 +378,17 @@ function SignInLikeMessage({
 }) {
   return (
     <div className="flex h-full items-center justify-center px-6 py-8">
-      <div className="w-full max-w-sm rounded-2xl border border-base-300 bg-base-100 p-6 text-center">
-        <div className="mx-auto flex size-10 items-center justify-center rounded-full bg-base-300 text-base-content/70">
+      <div className="w-full max-w-sm rounded-2xl border bg-card p-6 text-center">
+        <div className="mx-auto flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
           {icon}
         </div>
         <h3 className="mt-4 text-base font-semibold">{title}</h3>
-        <p className="mt-2 text-sm leading-relaxed text-base-content/70">
+        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
           {body}
         </p>
-        <button
-          type="button"
-          className="btn btn-primary btn-sm mt-5"
-          onClick={onAction}
-        >
+        <Button type="button" size="sm" className="mt-5" onClick={onAction}>
           {actionLabel}
-        </button>
+        </Button>
       </div>
     </div>
   );
