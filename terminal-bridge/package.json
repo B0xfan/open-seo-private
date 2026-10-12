@@ -1,0 +1,19 @@
+{
+  "name": "openseo-terminal-bridge",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Host-side bridge: spawns the real `claude` CLI in a PTY and streams it to the OpenSEO Chat tab over a localhost-only websocket. Never bundled into the OpenSEO container image.",
+  "type": "commonjs",
+  "main": "bridge.js",
+  "scripts": {
+    "start": "node bridge.js",
+    "postinstall": "node fix-spawn-helper-perms.js"
+  },
+  "dependencies": {
+    "node-pty": "^1.1.0",
+    "ws": "^8.18.0"
+  },
+  "allowScripts": {
+    "node-pty@1.1.0": true
+  }
+}
