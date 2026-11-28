@@ -7,7 +7,7 @@
         {
           "id": "seo-strategy",
           "label": "SEO Strategy",
-          "tooltip": "SEO Strategy: build a plan for the project and save it",
+          "tooltip": "Builds a step-by-step SEO plan for the site, based on its type of business and your main goal. You get a clear list of what to do first, next and later.",
           "skill": "claude-seo:seo-plan",
           "prompt": "Use the seo-plan skill to put together an SEO strategy for {domain} ({projectName}) and save a report to this project.",
           "hasModal": true
@@ -15,7 +15,7 @@
         {
           "id": "seo-blog",
           "label": "SEO Blog",
-          "tooltip": "SEO Blog: draft a blog content brief and save it",
+          "tooltip": "Writes a brief for a new blog post or page: what to cover, which searches to target and how to structure it. Hand it to a writer, or to Claude, and the post comes out right the first time.",
           "skill": "claude-seo:seo-content-brief",
           "prompt": "Use the seo-content-brief skill to put together a blog content brief for {domain} ({projectName}) and save a report to this project.",
           "hasModal": true
@@ -23,7 +23,7 @@
         {
           "id": "outrank",
           "label": "Outrank",
-          "tooltip": "Outrank: compare you with a competitor and save what to fix",
+          "tooltip": "Compares the site side by side with one competitor you name. You see exactly where they're ahead and what to fix to catch up.",
           "skill": "competitor-analysis",
           "prompt": "Compare {domain} with competitor: ",
           "leaveOpenForUser": true,
@@ -32,7 +32,7 @@
         {
           "id": "ai-search",
           "label": "AI Search",
-          "tooltip": "AI Search: check how the site shows up in AI answers and save it",
+          "tooltip": "Checks how the site shows up when people ask ChatGPT or Google's AI answers. You learn whether AI recommends the business and what would make it mention you more.",
           "skill": "claude-seo:seo-geo",
           "prompt": "Use the seo-geo skill to check how {domain} ({projectName}) shows up in AI search results like AI Overviews and ChatGPT, and save a report to this project.",
           "hasModal": true
@@ -40,7 +40,7 @@
         {
           "id": "schema",
           "label": "Schema",
-          "tooltip": "Schema: check the site's structured data and save what's missing",
+          "tooltip": "Checks the hidden labels that tell Google what each page is, like a business, a product or a review. Fixing what's missing can earn star ratings, prices and other extras in search results.",
           "skill": "claude-seo:seo-schema",
           "prompt": "Use the seo-schema skill to check schema markup on {domain} ({projectName}) and save a report to this project.",
           "hasModal": true
@@ -48,7 +48,7 @@
         {
           "id": "refresh",
           "label": "Refresh",
-          "tooltip": "Refresh: re-run the last check and compare it with the previous report",
+          "tooltip": "Runs the last check again and compares it with the earlier report. You see what improved, what got worse and what's still waiting.",
           "skill": null,
           "prompt": "Look at the most recent report saved for this project, re-run that same check on {domain} ({projectName}), and save a new report comparing the results to the previous one.",
           "hasModal": true
@@ -56,14 +56,14 @@
         {
           "id": "audit",
           "label": "Audit",
-          "tooltip": "Audit: run a full site audit and save a report",
+          "tooltip": "Runs a full health check of the whole site in one click. You get one report with every problem found, most important first.",
           "skill": "seo-audit",
           "prompt": "Use the seo-audit skill to run a full SEO audit of {domain} ({projectName}) and save a report to this project."
         },
         {
           "id": "keywords",
           "label": "Keywords",
-          "tooltip": "Keywords: research keyword ideas and save the good ones",
+          "tooltip": "Finds the searches people really type that fit this business. You get a shortlist of the best ones to aim pages at, saved to the project.",
           "skill": "keyword-research",
           "prompt": "Use the keyword-research skill to find keyword ideas for {domain} ({projectName}) and save the good ones to this project.",
           "hasModal": true
@@ -71,10 +71,191 @@
         {
           "id": "local",
           "label": "Local",
-          "tooltip": "Local: check local/Google Business Profile signals and save a report",
+          "tooltip": "Checks how the business shows up in local searches and on Google Maps. You learn what to fix in the Google Business Profile to win more nearby customers.",
           "skill": "local-seo",
           "prompt": "Use the local-seo skill to check local search and Google Business Profile signals for {domain} ({projectName}) and save a report to this project.",
           "hasModal": true
+        }
+      ]
+    },
+    {
+      "id": "seoskill",
+      "label": "SEO Skill",
+      "chips": [
+        {
+          "id": "ss-next",
+          "label": "Next Step",
+          "tooltip": "Looks at the site's real Google data and picks the single most useful SEO job to do right now. No guessing where to start, and it asks you before anything goes live.",
+          "skill": "seoskill",
+          "prompt": "Use the seoskill skill (the seo command) to run seo next for {domain} ({projectName}), do the step's jobs, ask me before anything goes live, and save a report to this project."
+        },
+        {
+          "id": "ss-report",
+          "label": "Report",
+          "tooltip": "A summary of the site's Google search traffic compared with the period before. It points out quick wins, pages losing visitors and pages just short of page one.",
+          "skill": "seoskill",
+          "prompt": "Use the seoskill skill (the seo command) to run seo report for {domain} ({projectName}) and save a report to this project."
+        },
+        {
+          "id": "ss-compare",
+          "label": "Traffic Drop",
+          "tooltip": "Compares traffic before and after a date you choose, alongside any Google updates in between. You find out whether a drop came from Google or something else.",
+          "skill": "seoskill",
+          "prompt": "Use the seoskill skill (the seo command) to run seo compare for {domain} ({projectName}) and save a report to this project. Compare around this date: ",
+          "leaveOpenForUser": true
+        },
+        {
+          "id": "ss-index",
+          "label": "Indexing",
+          "tooltip": "Shows which pages Google has left out of its search results, and why. You get a fix list, and you see which pages have lost visitors.",
+          "skill": "seoskill",
+          "prompt": "Use the seoskill skill (the seo command) to run seo index for {domain} ({projectName}) and save a report to this project."
+        },
+        {
+          "id": "ss-page",
+          "label": "Page Check",
+          "tooltip": "Checks one page you choose: whether Google has it, what searches it appears for and how it looks live. A fast answer when one page isn't doing what you expect.",
+          "skill": "seoskill",
+          "prompt": "Use the seoskill skill (the seo command) to run seo page on this page of {domain} and save a report to this project. Page: ",
+          "leaveOpenForUser": true
+        },
+        {
+          "id": "ss-crawl",
+          "label": "Site Crawl",
+          "tooltip": "Walks the whole site like Google does and lists technical problems such as broken links and missing titles. It also checks whether AI tools can read the site.",
+          "skill": "seoskill",
+          "prompt": "Use the seoskill skill (the seo command) to run seo crawl on {domain} ({projectName}) and save a report to this project."
+        },
+        {
+          "id": "ss-links",
+          "label": "Internal Links",
+          "tooltip": "Suggests links to add between the site's own pages. These links help Google find the important pages and help visitors reach them.",
+          "skill": "seoskill",
+          "prompt": "Use the seoskill skill (the seo command) to run seo internal-links for {domain} ({projectName}) and save a report to this project."
+        },
+        {
+          "id": "ss-lint",
+          "label": "AI Writing",
+          "tooltip": "Reads one page and flags lines that sound machine-written, each with a better version. The page sounds more human and earns more trust.",
+          "skill": "seoskill",
+          "prompt": "Use the seoskill skill (the seo command) to run seo lint on this page of {domain} and save a report to this project. Page: ",
+          "leaveOpenForUser": true
+        }
+      ]
+    },
+    {
+      "id": "growth",
+      "label": "Growth",
+      "chips": [
+        {
+          "id": "g-roast",
+          "label": "Roast",
+          "tooltip": "A blunt teardown of everything holding the site back, ordered by what costs the most business. You get a to-do list where the money-making fixes come first.",
+          "skill": "seo-roast",
+          "prompt": "Use the seo-roast skill to run an SEO roast and write the revenue-ordered roadmap for {domain} ({projectName}). Work from the live site and OpenSEO's data, change nothing on the site or in any code, and save the result as a report to this project."
+        },
+        {
+          "id": "g-blitz",
+          "label": "Blitz",
+          "tooltip": "Picks one important page that's stuck on page two of Google and builds a 30-day plan to push it into the top three. You put all your effort where it pays the most.",
+          "skill": "blitz-seo",
+          "prompt": "Use the blitz-seo skill to plan a 30-day SEO sprint on one money page for {domain} ({projectName}). Work from the live site and OpenSEO's data, change nothing on the site or in any code, and save the result as a report to this project. Page: ",
+          "leaveOpenForUser": true
+        },
+        {
+          "id": "g-titles",
+          "label": "Titles",
+          "tooltip": "Rewrites the page titles people see in Google search results. Better titles get more clicks from the same rankings.",
+          "skill": "seo-title-optimization",
+          "prompt": "Use the seo-title-optimization skill to audit and rewrite the page titles for {domain} ({projectName}). Work from the live site and OpenSEO's data, change nothing on the site or in any code, and save the result as a report to this project."
+        },
+        {
+          "id": "g-refresh-post",
+          "label": "Refresh Post",
+          "tooltip": "Compares an older blog post with the pages that now rank above it and lists what to update. You win back rankings without writing a new post.",
+          "skill": "blog-refresher",
+          "prompt": "Use the blog-refresher skill to plan a refresh of one blog post against the pages that outrank it for {domain} ({projectName}). Work from the live site and OpenSEO's data, change nothing on the site or in any code, and save the result as a report to this project. Post: ",
+          "leaveOpenForUser": true
+        },
+        {
+          "id": "g-vs",
+          "label": "Vs Pages",
+          "tooltip": "Plans comparison pages like \"X vs Y\" and \"alternatives to X\", with the real facts each one needs. These pages reach people who are close to buying and still choosing.",
+          "skill": "vs-and-alternatives",
+          "prompt": "Use the vs-and-alternatives skill to plan vs, alternative and best-for pages, with the facts each needs for {domain} ({projectName}). Work from the live site and OpenSEO's data, change nothing on the site or in any code, and save the result as a report to this project."
+        },
+        {
+          "id": "g-keyword-map",
+          "label": "Keyword Map",
+          "tooltip": "Groups the site's keywords so each page targets its own set of searches. Your pages stop competing against each other, and gaps for new pages show up.",
+          "skill": "dataforseo-serp",
+          "prompt": "Use the dataforseo-serp skill to cluster the site's keywords into a content map with one intent per page for {domain} ({projectName}). Work from the live site and OpenSEO's data, change nothing on the site or in any code, and save the result as a report to this project."
+        },
+        {
+          "id": "g-reddit",
+          "label": "Reddit",
+          "tooltip": "Finds open Reddit threads that already rank on Google or get quoted by AI, and drafts helpful replies for each. You post them yourself and get seen where buyers already look.",
+          "skill": "reddit-serp",
+          "prompt": "Use the reddit-serp skill to find open Reddit threads that rank on Google page 1 or get cited by AI answers for buyer searches related to {domain} ({projectName}). Use this project's saved keywords and OpenSEO's search tools; ask me for the product details, keywords or competitors you can't find. Save the queue as a report to this project instead of a repo file."
+        },
+        {
+          "id": "g-outreach",
+          "label": "Link Outreach",
+          "tooltip": "Finds websites likely to link to the site and drafts honest, personal emails asking them to. Nothing goes out until you review the drafts and send the ones you like.",
+          "skill": "honest-link-outreach",
+          "prompt": "Use the honest-link-outreach skill to find link prospects and draft outreach emails (drafts only, send nothing) for {domain} ({projectName}). Work from the live site and OpenSEO's data, change nothing on the site or in any code, and save the result as a report to this project."
+        },
+        {
+          "id": "g-directories",
+          "label": "Directories",
+          "tooltip": "Lists the directories and listing sites worth adding the business to, with what each one asks for. Every listing is another link and another place customers can find you.",
+          "skill": "directory-submissions",
+          "prompt": "Use the directory-submissions skill to list the directories and listing sites worth submitting to, with what each needs (submit nothing) for {domain} ({projectName}). Work from the live site and OpenSEO's data, change nothing on the site or in any code, and save the result as a report to this project."
+        },
+        {
+          "id": "g-customers",
+          "label": "Customers",
+          "tooltip": "Researches what buyers worry about, what makes them switch and the exact words they use. Copy built on that speaks straight to them.",
+          "skill": "understand-customers",
+          "prompt": "Use the understand-customers skill to write a buyer research brief for {domain} ({projectName}). Work from the live site and OpenSEO's data, change nothing on the site or in any code, and save the result as a report to this project."
+        },
+        {
+          "id": "g-journey",
+          "label": "Journey",
+          "tooltip": "Maps how customers discover and choose a business like this, from Google to AI chatbots to social media. You see which content is needed at each step.",
+          "skill": "customer-journey",
+          "prompt": "Use the customer-journey skill to map the customer journey across Google, AI chatbots and social for {domain} ({projectName}). Work from the live site and OpenSEO's data, change nothing on the site or in any code, and save the result as a report to this project."
+        },
+        {
+          "id": "g-copy",
+          "label": "Copy",
+          "tooltip": "Rewrites the home page headline and key copy so it grabs attention and makes people want more. Stronger copy turns more visitors into customers.",
+          "skill": "blitz-copy",
+          "prompt": "Use the blitz-copy skill to rewrite the home page headline and key copy for {domain} ({projectName}). Work from the live site and OpenSEO's data, change nothing on the site or in any code, and save the result as a report to this project."
+        },
+        {
+          "id": "g-intro",
+          "label": "Intro",
+          "tooltip": "Writes a short opening paragraph for a blog post on the topic you give it. A good opening keeps readers on the page instead of bouncing back to Google.",
+          "skill": "intro",
+          "prompt": "Use the intro skill to write a blog intro for {domain} ({projectName}). Work from the live site and OpenSEO's data, change nothing on the site or in any code, and save the result as a report to this project. Topic: ",
+          "leaveOpenForUser": true
+        },
+        {
+          "id": "g-unslop",
+          "label": "Unslop",
+          "tooltip": "Finds writing on a page that sounds AI-made or vague, and writes a cleaner, more specific version. The page reads better and is more likely to be quoted by AI answers.",
+          "skill": "unslop-seo",
+          "prompt": "Use the unslop-seo skill to find AI-sounding writing on one page and write the cleaned-up version for {domain} ({projectName}). Work from the live site and OpenSEO's data, change nothing on the site or in any code, and save the result as a report to this project. Page: ",
+          "leaveOpenForUser": true
+        },
+        {
+          "id": "g-youtube",
+          "label": "YouTube",
+          "tooltip": "Writes titles, a description with chapter times and launch posts for a video you link. The video becomes easier to find on YouTube and Google.",
+          "skill": "youtube-seo",
+          "prompt": "Use the youtube-seo skill to write YouTube titles, a chaptered description and launch posts for one video for {domain} ({projectName}). Work from the live site and OpenSEO's data, change nothing on the site or in any code, and save the result as a report to this project. Video link: ",
+          "leaveOpenForUser": true
         }
       ]
     }
