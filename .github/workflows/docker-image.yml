@@ -58,7 +58,8 @@ jobs:
 
   page-check:
     needs: docker
-    runs-on: ubuntu-latest
+    # shortcut: Playwright 1.59 has no WebKit for ubuntu 26.04 (ubuntu-latest); move up when it does.
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
