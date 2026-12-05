@@ -21,18 +21,13 @@ services:
       - DATAFORSEO_API_KEY=${DATAFORSEO_API_KEY}
       # Optional: buy DataForSEO calls through treg.to instead of your own key.
       - TREG_API_TOKEN=${TREG_API_TOKEN:-}
-      # Optional: AI features (the SAM agent). Without this the setup
-      # gate in the app asks for the key, but nothing here would forward it.
-      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY:-}
       # Optional: Google Search Console. See
       # docs/SELF_HOSTING_GOOGLE_SEARCH_CONSOLE.md
       - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
       - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-}
       - BETTER_AUTH_SECRET=${BETTER_AUTH_SECRET:-}
-      # Optional: AI features (SAM, the in-app SEO agent)
-      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY:-}
-      - OPENROUTER_BASE_URL=${OPENROUTER_BASE_URL:-}
-      - OPENROUTER_MODEL=${OPENROUTER_MODEL:-}
+      # AI features (SAM etc.): OPENROUTER_* come only from .env via env_file, never from the
+      # shell, so the Claude plan bridge (claude-ai-bridge/) is always used (John 2026-12-05).
       - VITE_SHOW_DEVTOOLS=false
     ports:
       - "127.0.0.1:${PORT:-3001}:${PORT:-3001}"
