@@ -14,6 +14,7 @@ import {
   Check,
   ChevronLeft,
   CircleHelp,
+  Coins,
   CreditCard,
   LayoutGrid,
   LogOut,
@@ -63,6 +64,37 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/client/components/ui/tooltip";
+
+const DATAFORSEO_TIPS = {
+  full: "Uses DataForSEO credit",
+  some: "Some parts use DataForSEO credit",
+} as const;
+
+function DataforseoCoin({ uses }: { uses: keyof typeof DATAFORSEO_TIPS }) {
+  const tip = DATAFORSEO_TIPS[uses];
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={<span />}
+        className="ml-auto inline-flex text-amber-700 dark:text-amber-400"
+      >
+        <Coins className="size-3.5" role="img" aria-label={tip} />
+      </TooltipTrigger>
+      {/* Light look (approved mockup); [&>*]:hidden drops the dark arrow. */}
+      <TooltipContent
+        side="right"
+        className="border border-amber-200 bg-amber-50 text-amber-950 shadow-sm dark:border-amber-800 dark:bg-amber-950 dark:text-amber-50 [&>*]:hidden"
+      >
+        {tip}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
 
 const navButtonClass =
   "relative text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground data-active:bg-sidebar-accent data-active:text-sidebar-accent-foreground data-active:before:absolute data-active:before:inset-y-1 data-active:before:left-0 data-active:before:w-[3px] data-active:before:rounded-r-full data-active:before:bg-primary";
@@ -70,11 +102,13 @@ const navButtonClass =
 function SidebarNavLink({
   icon: Icon,
   label,
+  dataforseo,
   linkProps,
   placeholder = false,
 }: {
   icon: ComponentType<{ className?: string }>;
   label: string;
+  dataforseo?: keyof typeof DATAFORSEO_TIPS;
   linkProps: LinkOptions;
   /** Show the row without its link, while its project is still unknown. */
   placeholder?: boolean;
@@ -98,6 +132,7 @@ function SidebarNavLink({
     >
       <Icon className="size-4" />
       <span>{label}</span>
+      {dataforseo ? <DataforseoCoin uses={dataforseo} /> : null}
     </SidebarMenuButton>
   );
   return (
@@ -237,12 +272,17 @@ export function Sidebar({
                 <SidebarGroupContent>
                   <SidebarMenu>
                     {group.items.map((item) => {
-                      const { icon, label, ...linkProps } = item;
+                      // Agent setup has no dataforseo key; default keeps it off the Link.
+                      const { icon, label, dataforseo, ...linkProps } = {
+                        dataforseo: undefined,
+                        ...item,
+                      };
                       return (
                         <SidebarNavLink
                           key={linkProps.to}
                           icon={icon}
                           label={label}
+                          dataforseo={dataforseo}
                           linkProps={linkProps}
                           placeholder={navPlaceholder}
                         />

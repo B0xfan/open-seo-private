@@ -21,6 +21,7 @@ const projectNavItems = [
     to: "/p/$projectId" as const,
     label: "Dashboard",
     icon: LayoutDashboard,
+    dataforseo: "some" as const,
     // Without exact matching, the index path is a prefix of every project
     // route and the Dashboard item would render active everywhere.
     activeOptions: { exact: true, includeSearch: false },
@@ -29,21 +30,25 @@ const projectNavItems = [
     to: "/p/$projectId/keywords" as const,
     label: "Keyword Research",
     icon: Search,
+    dataforseo: "full" as const,
   },
   {
     to: "/p/$projectId/saved" as const,
     label: "Saved Keywords",
     icon: Bookmark,
+    dataforseo: "some" as const,
   },
   {
     to: "/p/$projectId/rank-tracking" as const,
     label: "Rank Tracking",
     icon: TrendingUp,
+    dataforseo: "full" as const,
   },
   {
     to: "/p/$projectId/local-seo" as const,
     label: "Local SEO",
     icon: MapPin,
+    dataforseo: "full" as const,
   },
   {
     to: "/p/$projectId/search-performance" as const,
@@ -54,32 +59,38 @@ const projectNavItems = [
     to: "/p/$projectId/domain" as const,
     label: "Domain Overview",
     icon: Globe,
+    dataforseo: "full" as const,
   },
   {
     to: "/p/$projectId/backlinks" as const,
     label: "Backlinks",
     icon: Link2,
+    dataforseo: "full" as const,
   },
   {
     to: "/p/$projectId/audit" as const,
     label: "Site Audit",
     icon: ClipboardCheck,
+    dataforseo: "some" as const,
   },
   {
     to: "/p/$projectId/ai-visibility" as const,
     label: "Prompt Tracking",
     icon: ChartLine,
+    dataforseo: "full" as const,
     activeOptions: { exact: true, includeSearch: false },
   },
   {
     to: "/p/$projectId/ai-visibility/research" as const,
     label: "Prompt Research",
     icon: Search,
+    dataforseo: "full" as const,
   },
   {
     to: "/p/$projectId/prompt-explorer" as const,
     label: "Prompt Explorer",
     icon: MessageSquare,
+    dataforseo: "full" as const,
   },
   {
     to: "/p/$projectId/reports" as const,
