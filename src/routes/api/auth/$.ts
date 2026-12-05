@@ -6,6 +6,10 @@ import { throttleAuthRequest } from "@/server/auth/auth-rate-limit";
 
 async function handleAuthRequest(request: Request) {
   if (!usesBetterAuth(env.AUTH_MODE)) {
+    // The client's useSession polls this on every page; "no session" keeps the console clean.
+    if (new URL(request.url).pathname === "/api/auth/get-session") {
+      return Response.json(null);
+    }
     return new Response("Not found", {
       status: 404,
     });

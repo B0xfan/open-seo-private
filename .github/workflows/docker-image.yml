@@ -8,12 +8,23 @@ on:
       - "v*"
   workflow_dispatch:
 
+# Docker tags must be lowercase; github.repository is not.
+env:
+  IMAGE: ghcr.io/b0xfan/open-seo-private
+
+# Queue runs in push order so an older run can't promote :latest after a newer one.
+concurrency:
+  group: docker-image-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: read
   packages: write
 
 jobs:
   docker:
+    # IMAGE is the private package; the public fork must not push to it.
+    if: github.repository == 'B0xfan/open-seo-private'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -32,26 +43,90 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Build and push image (sha tag only)
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          file: deploy/docker/Dockerfile
+          push: true
+          # amd64 is for the page check below; the Mac runs arm64.
+          platforms: linux/amd64,linux/arm64
+          tags: ${{ env.IMAGE }}:sha-${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+
+  page-check:
+    needs: docker
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Log in to GHCR
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Start a throwaway copy
+        run: |
+          docker run -d --name openseo -p 127.0.0.1:3001:3001 \
+            -e CLOUDFLARE_INCLUDE_PROCESS_ENV=true -e PORT=3001 -e AUTH_MODE=local_noauth \
+            -e VITE_SHOW_DEVTOOLS=false -e OPENSEO_TELEMETRY_DISABLED=1 -e DATAFORSEO_API_KEY=page-check-dummy \
+            ${{ env.IMAGE }}:sha-${{ github.sha }}
+          for i in $(seq 1 120); do curl -fs http://127.0.0.1:3001/api/health >/dev/null && break; sleep 5; done
+          docker logs openseo 2>&1 | tail -20
+          curl -fs http://127.0.0.1:3001/api/health
+          # The prebuild must be reused, or the Mac would rebuild for ~20 minutes on every update.
+          docker logs openseo 2>&1 | grep -q "Reusing existing build"
+
+      - name: Install headless WebKit
+        run: |
+          mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null
+          npm install --no-save playwright-core@1.59.1
+          npx playwright-core install --with-deps webkit
+
+      - name: Check every page
+        run: PW_DIR=/tmp/pw BASE=http://127.0.0.1:3001 SEED=1 SHOTS=/tmp/shots node scripts/ci/page-check.mjs
+
+      - name: Keep screenshots
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: page-check-screenshots
+          path: /tmp/shots
+          if-no-files-found: ignore
+
+  promote:
+    needs: page-check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Log in to GHCR
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+
       - name: Extract Docker metadata
         id: meta
         uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5.10.0
         with:
-          images: ghcr.io/${{ github.repository }}
+          images: ${{ env.IMAGE }}
           tags: |
             type=ref,event=branch
             type=ref,event=tag
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=semver,pattern={{major}}
-            type=sha,prefix=sha-
             type=raw,value=latest,enable={{is_default_branch}}
 
-      - name: Build and push image
-        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
-        with:
-          context: .
-          file: deploy/docker/Dockerfile
-          push: true
-          platforms: linux/arm64
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+      - name: Tag the checked image (the Mac pulls :latest)
+        run: |
+          args=$(printf -- '-t %s ' $(echo "${{ steps.meta.outputs.tags }}"))
+          docker buildx imagetools create $args ${{ env.IMAGE }}:sha-${{ github.sha }}
