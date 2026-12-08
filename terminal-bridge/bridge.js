@@ -427,6 +427,10 @@ wss.on("connection", (ws, req) => {
     systemPrompt,
     "--mcp-config",
     mcpConfig,
+    // xterm.js can't draw kitty pictures; John's user settings force them
+    // on, which fills the Chat tab with placeholder boxes.
+    "--settings",
+    JSON.stringify({ env: { CLAUDE_CODE_FORCE_TERMINAL_IMAGES: "0" } }),
   ];
 
   let child;
