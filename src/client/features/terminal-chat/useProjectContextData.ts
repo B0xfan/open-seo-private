@@ -7,7 +7,7 @@ export type ModalCompetitor = {
   name: string | null;
 };
 
-export type ProjectContextData = {
+type ProjectContextData = {
   currentGoal: string;
   competitors: ModalCompetitor[];
 };

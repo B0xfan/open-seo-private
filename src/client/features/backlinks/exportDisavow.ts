@@ -15,7 +15,7 @@ export function normalizeDisavowDomain(domain: string): string {
     .replace(/^www\./, "");
 }
 
-export function uniqueDisavowDomains(domains: Iterable<string>): string[] {
+function uniqueDisavowDomains(domains: Iterable<string>): string[] {
   const normalized = [...domains]
     .map(normalizeDisavowDomain)
     .filter((domain) => domain.length > 0);
@@ -23,7 +23,7 @@ export function uniqueDisavowDomains(domains: Iterable<string>): string[] {
   return Array.from(new Set(normalized)).sort();
 }
 
-export function buildDisavowFileContent(
+function buildDisavowFileContent(
   domains: Iterable<string>,
   target: string,
 ): string {
@@ -37,7 +37,7 @@ export function buildDisavowFileContent(
   return `${lines.join("\n")}\n`;
 }
 
-export function buildDisavowFilename(target: string): string {
+function buildDisavowFilename(target: string): string {
   const normalizedTarget = target
     .toLowerCase()
     .trim()

@@ -12,7 +12,12 @@
     "web",
     "src/routeTree.gen.ts",
     "src/worker-configuration.d.ts",
-    "scripts"
+    "scripts",
+    // Standalone Node helpers on John's Mac (Chat tab terminal, Claude plan
+    // bridge): plain JavaScript with no types, so the type-aware rules only
+    // report untyped values. Like scripts/, they are not part of the app.
+    "terminal-bridge",
+    "claude-ai-bridge"
   ],
   "rules": {
     "react/react-in-jsx-scope": "off",

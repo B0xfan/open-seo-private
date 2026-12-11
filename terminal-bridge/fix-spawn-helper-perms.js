@@ -26,5 +26,7 @@ try {
     console.log(`[openseo-terminal-bridge] chmod +x ${helper}`);
   }
 } catch (e) {
-  console.warn(`[openseo-terminal-bridge] could not fix spawn-helper perms: ${e}`);
+  console.warn(
+    `[openseo-terminal-bridge] could not fix spawn-helper perms: ${String(e)}`,
+  );
 }

@@ -94,7 +94,7 @@ export function buildModalPrompt(chipId: string, values: ModalValues): string {
         `Run local-seo for ${str(values, "businessName")} in ` +
         `${str(values, "area")}. Customer search phrases: ` +
         `${str(values, "phrases")}. Save a report to this project. ` +
-        `${SEARCH_DATA_REMINDER}`
+        SEARCH_DATA_REMINDER
       );
 
     default:

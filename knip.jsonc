@@ -44,10 +44,24 @@
     // Skill-bundled scripts, run by hand from the skill's instructions
     "!.agents/**",
     "!.claude/**",
+    // Local session notes from the remember plugin (not in Git)
+    "!.remember/**",
+    // John's copy: standalone Node helpers run beside the app on his Mac
+    "!terminal-bridge/**",
+    "!claude-ai-bridge/**",
+    // John's copy: the Chat tab replaced SAM's screens, which are kept
+    // unchanged on purpose (see TerminalChatPanel) rather than deleted.
+    "!src/client/features/sam/**",
+    "!src/client/components/chat/**",
+    "!src/serverFunctions/sam.ts",
   ],
   "ignore": ["drizzle/remote-d1.config.ts"],
   // GitHub CLI, used by deploy:prod; installed system-wide, not via npm
-  "ignoreBinaries": ["gh"],
+  "ignoreBinaries": [
+    "gh",
+    // Installed on the fly by docker-image.yml's page check
+    "playwright-core",
+  ],
   // Disable Drizzle plugin - it tries to load drizzle/sqlite.config.ts which imports cloudflare:workers
   "drizzle": false,
   "ignoreDependencies": [

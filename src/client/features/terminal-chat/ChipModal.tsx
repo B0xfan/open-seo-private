@@ -80,7 +80,6 @@ function initialValues(
  * that config uses and how to prefill them from the open project.
  */
 export function ChipModal({
-  chipId,
   definition,
   project,
   currentGoal,
@@ -88,7 +87,6 @@ export function ChipModal({
   onCancel,
   onSubmit,
 }: {
-  chipId: string;
   definition: ChipModalDefinition;
   project: {
     domain: string;

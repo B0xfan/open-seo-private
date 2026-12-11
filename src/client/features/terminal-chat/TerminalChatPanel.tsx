@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
+import { z } from "zod";
 import { Terminal as XTerm } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
+// oxlint-disable-next-line import/no-unassigned-import -- xterm.js needs its stylesheet.
 import "@xterm/xterm/css/xterm.css";
 import { Lock, RefreshCw, TriangleAlert } from "lucide-react";
 import { Button } from "@/client/components/ui/button";
@@ -29,6 +31,14 @@ import { ChipModal } from "./ChipModal";
 import { type ChipModalMap, fetchChipModals } from "./chipModalTypes";
 import { useProjectContextData } from "./useProjectContextData";
 import { buildModalPrompt } from "./promptBuilders";
+
+// Messages the terminal helper sends over the socket.
+const bridgeMessageSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("data"), data: z.string() }),
+  z.object({ type: z.literal("ready") }),
+  z.object({ type: z.literal("exit") }),
+  z.object({ type: z.literal("error"), message: z.string() }),
+]);
 
 /**
  * Replaces the old Sam chat route's content for the Chat tab: a real,
@@ -66,7 +76,7 @@ export function TerminalChatPanel({ projectId }: { projectId: string }) {
   // tab) so a bridge that came up/down in the meantime is reflected.
   useEffect(() => {
     let cancelled = false;
-    checkBridgeState().then((state) => {
+    void checkBridgeState().then((state) => {
       if (!cancelled) setBridgeState(state);
     });
     return () => {
@@ -127,15 +137,19 @@ export function TerminalChatPanel({ projectId }: { projectId: string }) {
     // size that doesn't match what xterm.js is about to show. Sending this
     // immediately (rather than waiting for the first ResizeObserver tick)
     // avoids a garbled or seemingly-frozen first paint.
-    ws.onopen = () => {
+    ws.addEventListener("open", () => {
       fit.fit();
       ws.send(
         JSON.stringify({ type: "resize", cols: term.cols, rows: term.rows }),
       );
-    };
+    });
 
-    ws.onmessage = (event) => {
-      const msg = JSON.parse(event.data);
+    ws.addEventListener("message", (event) => {
+      const parsed = bridgeMessageSchema.safeParse(
+        JSON.parse(String(event.data)),
+      );
+      if (!parsed.success) return;
+      const msg = parsed.data;
       if (msg.type === "data") {
         gotAnySessionData = true;
         term.write(msg.data);
@@ -147,13 +161,13 @@ export function TerminalChatPanel({ projectId }: { projectId: string }) {
         term.write(`\r\n\r\n[bridge error] ${msg.message}\r\n`);
         setConnectError(msg.message);
       }
-    };
+    });
 
-    ws.onerror = () => {
+    ws.addEventListener("error", () => {
       setConnectError("Couldn't open a connection to the terminal helper.");
-    };
+    });
 
-    ws.onclose = (event) => {
+    ws.addEventListener("close", (event) => {
       if (!gotAnySessionData) {
         setConnectError(
           event.code === 1006
@@ -161,7 +175,7 @@ export function TerminalChatPanel({ projectId }: { projectId: string }) {
             : "The terminal session didn't start.",
         );
       }
-    };
+    });
 
     const inputDisposable = term.onData((data) => {
       if (ws.readyState === WebSocket.OPEN) {
@@ -334,7 +348,6 @@ export function TerminalChatPanel({ projectId }: { projectId: string }) {
 
       {openModalChip && project && chipModals[openModalChip.id] ? (
         <ChipModal
-          chipId={openModalChip.id}
           definition={chipModals[openModalChip.id]}
           project={{
             domain: project.domain ?? "",

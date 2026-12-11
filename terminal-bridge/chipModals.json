@@ -4,13 +4,25 @@
     "skillLabel": "seo-plan",
     "submitLabel": "Build the plan",
     "fields": [
-      { "key": "site", "label": "Site", "type": "readonly", "source": "domain" },
+      {
+        "key": "site",
+        "label": "Site",
+        "type": "readonly",
+        "source": "domain"
+      },
       {
         "key": "industry",
         "label": "Business type",
         "type": "select",
         "required": true,
-        "options": ["Local service", "SaaS", "E-commerce", "Publisher", "Agency", "Generic"],
+        "options": [
+          "Local service",
+          "SaaS",
+          "E-commerce",
+          "Publisher",
+          "Agency",
+          "Generic"
+        ],
         "default": "Local service"
       },
       {
@@ -35,13 +47,24 @@
     "skillLabel": "seo-content-brief",
     "submitLabel": "Write the brief",
     "fields": [
-      { "key": "topic", "label": "Topic or keyword", "type": "text", "required": true },
+      {
+        "key": "topic",
+        "label": "Topic or keyword",
+        "type": "text",
+        "required": true
+      },
       {
         "key": "pageType",
         "label": "Page type",
         "type": "select",
         "required": true,
-        "options": ["Blog post", "Service page", "Product page", "Comparison page", "Location page"],
+        "options": [
+          "Blog post",
+          "Service page",
+          "Product page",
+          "Comparison page",
+          "Location page"
+        ],
         "default": "Blog post"
       },
       {
@@ -86,8 +109,19 @@
         "required": true,
         "source": "domain"
       },
-      { "key": "country", "label": "Country", "type": "location", "required": true },
-      { "key": "language", "label": "Language", "type": "language", "required": true, "dependsOn": "country" }
+      {
+        "key": "country",
+        "label": "Country",
+        "type": "location",
+        "required": true
+      },
+      {
+        "key": "language",
+        "label": "Language",
+        "type": "language",
+        "required": true,
+        "dependsOn": "country"
+      }
     ]
   },
   "schema": {
@@ -95,13 +129,26 @@
     "skillLabel": "seo-schema",
     "submitLabel": "Check schema",
     "fields": [
-      { "key": "pageUrl", "label": "Page URL", "type": "text", "required": true, "source": "domain" },
+      {
+        "key": "pageUrl",
+        "label": "Page URL",
+        "type": "text",
+        "required": true,
+        "source": "domain"
+      },
       {
         "key": "focus",
         "label": "Focus",
         "type": "select",
         "required": true,
-        "options": ["Auto-detect", "LocalBusiness", "Product", "Article", "Organization", "Q&A page"],
+        "options": [
+          "Auto-detect",
+          "LocalBusiness",
+          "Product",
+          "Article",
+          "Organization",
+          "Q&A page"
+        ],
         "default": "Auto-detect"
       }
     ]
@@ -111,13 +158,23 @@
     "skillLabel": "seo-drift",
     "submitLabel": "Run the check",
     "fields": [
-      { "key": "pageUrl", "label": "Page URL", "type": "text", "required": true, "source": "domain" },
+      {
+        "key": "pageUrl",
+        "label": "Page URL",
+        "type": "text",
+        "required": true,
+        "source": "domain"
+      },
       {
         "key": "action",
         "label": "Action",
         "type": "select",
         "required": true,
-        "options": ["Compare to last check", "Save a new starting point", "Show what's changed over time"],
+        "options": [
+          "Compare to last check",
+          "Save a new starting point",
+          "Show what's changed over time"
+        ],
         "default": "Compare to last check"
       }
     ]
@@ -127,9 +184,25 @@
     "skillLabel": "keyword-research",
     "submitLabel": "Find keywords",
     "fields": [
-      { "key": "topics", "label": "Topics or products", "type": "text", "required": true },
-      { "key": "country", "label": "Country", "type": "location", "required": true },
-      { "key": "language", "label": "Language", "type": "language", "required": true, "dependsOn": "country" },
+      {
+        "key": "topics",
+        "label": "Topics or products",
+        "type": "text",
+        "required": true
+      },
+      {
+        "key": "country",
+        "label": "Country",
+        "type": "location",
+        "required": true
+      },
+      {
+        "key": "language",
+        "label": "Language",
+        "type": "language",
+        "required": true,
+        "dependsOn": "country"
+      },
       {
         "key": "useGsc",
         "label": "Use Search Console data if connected",
@@ -143,9 +216,26 @@
     "skillLabel": "local-seo",
     "submitLabel": "Check local visibility",
     "fields": [
-      { "key": "businessName", "label": "Business name", "type": "text", "required": true, "source": "projectName" },
-      { "key": "area", "label": "Area", "type": "text", "required": true, "source": "countryName" },
-      { "key": "phrases", "label": "Phrases customers search", "type": "text", "required": true }
+      {
+        "key": "businessName",
+        "label": "Business name",
+        "type": "text",
+        "required": true,
+        "source": "projectName"
+      },
+      {
+        "key": "area",
+        "label": "Area",
+        "type": "text",
+        "required": true,
+        "source": "countryName"
+      },
+      {
+        "key": "phrases",
+        "label": "Phrases customers search",
+        "type": "text",
+        "required": true
+      }
     ]
   }
 }

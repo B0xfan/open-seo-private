@@ -1,12 +1,7 @@
-import {
-  Link,
-  useLocation,
-  useMatchRoute,
-  useNavigate,
-} from "@tanstack/react-router";
+import { Link, useMatchRoute } from "@tanstack/react-router";
 import type { LinkOptions } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState, type ComponentType } from "react";
+import { useState, type ComponentType } from "react";
 import { toast } from "sonner";
 import { cn } from "cn";
 import {
@@ -14,11 +9,8 @@ import {
   Check,
   ChevronLeft,
   CircleHelp,
-  Coins,
   CreditCard,
-  LayoutGrid,
   LogOut,
-  MessageCircle,
   Settings,
   User,
 } from "lucide-react";
@@ -31,6 +23,10 @@ import {
 } from "@/client/navigation/items";
 import { ProjectSwitcher } from "@/client/features/projects/ProjectSwitcher";
 import { TerminalChatSidebarPanel } from "@/client/features/terminal-chat/TerminalChatSidebarPanel";
+import {
+  SidebarViewTabs,
+  useSidebarView,
+} from "@/client/features/terminal-chat/SidebarViewTabs";
 import { ThemePreferenceRadio } from "@/client/components/ThemePreferenceMenuItems";
 import { getStandardErrorMessage } from "@/client/lib/error-messages";
 import { signOutAndRedirect, useSession } from "@/lib/auth-client";
@@ -54,7 +50,6 @@ import {
   SidebarMenuSkeleton,
   useSidebar,
 } from "@/client/components/ui/sidebar";
-import { Tabs, TabsList, TabsTrigger } from "@/client/components/ui/tabs";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -65,36 +60,9 @@ import {
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/client/components/ui/tooltip";
-
-const DATAFORSEO_TIPS = {
-  full: "Uses DataForSEO credit",
-  some: "Some parts use DataForSEO credit",
-} as const;
-
-function DataforseoCoin({ uses }: { uses: keyof typeof DATAFORSEO_TIPS }) {
-  const tip = DATAFORSEO_TIPS[uses];
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        render={<span />}
-        className="ml-auto inline-flex text-amber-700 dark:text-amber-400"
-      >
-        <Coins className="size-3.5" role="img" aria-label={tip} />
-      </TooltipTrigger>
-      {/* Light look (approved mockup); [&>*]:hidden drops the dark arrow. */}
-      <TooltipContent
-        side="right"
-        className="border border-amber-200 bg-amber-50 text-amber-950 shadow-sm dark:border-amber-800 dark:bg-amber-950 dark:text-amber-50 [&>*]:hidden"
-      >
-        {tip}
-      </TooltipContent>
-    </Tooltip>
-  );
-}
+  DataforseoCoin,
+  type DataforseoUse,
+} from "@/client/components/DataforseoCoin";
 
 const navButtonClass =
   "relative text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground data-active:bg-sidebar-accent data-active:text-sidebar-accent-foreground data-active:before:absolute data-active:before:inset-y-1 data-active:before:left-0 data-active:before:w-[3px] data-active:before:rounded-r-full data-active:before:bg-primary";
@@ -108,7 +76,7 @@ function SidebarNavLink({
 }: {
   icon: ComponentType<{ className?: string }>;
   label: string;
-  dataforseo?: keyof typeof DATAFORSEO_TIPS;
+  dataforseo?: DataforseoUse;
   linkProps: LinkOptions;
   /** Show the row without its link, while its project is still unknown. */
   placeholder?: boolean;
@@ -178,41 +146,8 @@ export function Sidebar({
     projectId !== null || navPlaceholder
       ? getProjectNavGroups(projectId ?? "")
       : [connectNavGroup];
-  const navigate = useNavigate();
-  const { pathname } = useLocation();
   const { setOpenMobile } = useSidebar();
-  // Local fork: upstream hid SAM and dropped the Browse/Chat tabs (#795).
-  // We keep the tabs; the Chat tab opens the embedded Claude Code terminal
-  // (TerminalChatPanel), which renders on the /sam route.
-  const onSamRoute = pathname.includes("/sam");
-  const [view, setView] = useState<"browse" | "chat">(
-    onSamRoute ? "chat" : "browse",
-  );
-
-  useEffect(() => {
-    setView(onSamRoute ? "chat" : "browse");
-  }, [onSamRoute]);
-
-  const openChat = (activeProjectId: string) => {
-    setView("chat");
-    if (onSamRoute) return;
-    void navigate({
-      to: "/p/$projectId/sam",
-      params: { projectId: activeProjectId },
-      search: {},
-    });
-    setOpenMobile(false);
-  };
-
-  const openBrowse = (activeProjectId: string) => {
-    setView("browse");
-    if (!onSamRoute) return;
-    void navigate({
-      to: "/p/$projectId",
-      params: { projectId: activeProjectId },
-    });
-    setOpenMobile(false);
-  };
+  const { view, changeView } = useSidebarView(() => setOpenMobile(false));
 
   return (
     <UiSidebar variant="inset" collapsible="offcanvas" className="md:!p-0">
@@ -233,26 +168,12 @@ export function Sidebar({
           onCloseDrawer={() => setOpenMobile(false)}
         />
         {projectId !== null || navPlaceholder ? (
-          <Tabs
-            value={view}
-            onValueChange={(value) => {
-              if (projectId === null) return;
-              if (value === "chat") openChat(projectId);
-              else openBrowse(projectId);
+          <SidebarViewTabs
+            view={view}
+            onChange={(next) => {
+              if (projectId !== null) changeView(next, projectId);
             }}
-            className="pt-2"
-          >
-            <TabsList variant="line" className="w-full">
-              <TabsTrigger value="browse">
-                <LayoutGrid className="size-4" />
-                Browse
-              </TabsTrigger>
-              <TabsTrigger value="chat">
-                <MessageCircle className="size-4" />
-                Chat
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
+          />
         ) : null}
       </SidebarHeader>
 

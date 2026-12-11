@@ -20,6 +20,7 @@ type SamAccessStatus = {
 // Gates the in-app AI agent (SAM) on an OpenRouter key being configured, the
 // same way backlinks/AI-search gate on their DataForSEO subscriptions. Hosted
 // deployments always have the key provisioned, so only self-hosted is checked.
+/** @public Used by SAM's screens, kept unchanged in John's copy. */
 export const getSamAccessSetupStatus = createServerFn({ method: "GET" })
   .middleware(requireProjectContext)
   .validator(projectScopedSchema)

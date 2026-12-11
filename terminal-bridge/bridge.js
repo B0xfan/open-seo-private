@@ -125,8 +125,7 @@ const CLAUDE_BIN = (() => {
 
 const HOST = "127.0.0.1";
 const PORT = Number(process.env.OPENSEO_BRIDGE_PORT || 4319);
-const OPENSEO_URL =
-  process.env.OPENSEO_MCP_URL || "http://127.0.0.1:3001/mcp";
+const OPENSEO_URL = process.env.OPENSEO_MCP_URL || "http://127.0.0.1:3001/mcp";
 const OPENSEO_APP_PORT = process.env.OPENSEO_APP_PORT || "3001";
 
 // Only the OpenSEO app itself may talk to this bridge.
@@ -256,13 +255,15 @@ function markDirTrusted(dir) {
   cfg.projects = cfg.projects || {};
   if (cfg.projects[dir]?.hasTrustDialogAccepted) return;
   cfg.projects[dir] = {
-    ...(cfg.projects[dir] || {}),
+    ...cfg.projects[dir],
     hasTrustDialogAccepted: true,
   };
   try {
     fs.writeFileSync(claudeJsonPath, JSON.stringify(cfg, null, 2));
   } catch (e) {
-    console.warn(`[openseo-terminal-bridge] could not pre-trust ${dir}: ${e}`);
+    console.warn(
+      `[openseo-terminal-bridge] could not pre-trust ${dir}: ${String(e)}`,
+    );
   }
 }
 
@@ -410,7 +411,10 @@ wss.on("connection", (ws, req) => {
 
   if (!UUID_RE.test(projectId)) {
     ws.send(
-      JSON.stringify({ type: "error", message: "invalid or missing projectId" }),
+      JSON.stringify({
+        type: "error",
+        message: "invalid or missing projectId",
+      }),
     );
     ws.close();
     return;
@@ -449,7 +453,10 @@ wss.on("connection", (ws, req) => {
   } catch (e) {
     activeSessions.delete(ws);
     ws.send(
-      JSON.stringify({ type: "error", message: `failed to start claude: ${e}` }),
+      JSON.stringify({
+        type: "error",
+        message: `failed to start claude: ${String(e)}`,
+      }),
     );
     ws.close();
     return;

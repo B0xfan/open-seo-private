@@ -4,9 +4,9 @@
 // This page is served from the container but runs in the browser on the
 // same Mac, so it can reach 127.0.0.1 directly.
 
-export const BRIDGE_PORT = 4319;
+const BRIDGE_PORT = 4319;
 export const BRIDGE_HTTP_ORIGIN = `http://127.0.0.1:${BRIDGE_PORT}`;
-export const BRIDGE_WS_ORIGIN = `ws://127.0.0.1:${BRIDGE_PORT}`;
+const BRIDGE_WS_ORIGIN = `ws://127.0.0.1:${BRIDGE_PORT}`;
 
 export type BridgeAuthStatus = {
   loggedIn: boolean;
