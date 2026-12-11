@@ -40,6 +40,8 @@ dist/
 .claude/*
 !.claude/skills/
 !.claude/CLAUDE.md
+!.claude/settings.json
+!.claude/hooks/
 
 # Alchemy local state + bundle artifacts (SaaS deploys)
 .alchemy/
