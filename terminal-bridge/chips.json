@@ -61,6 +61,13 @@
           "prompt": "Use the seo-audit skill to run a full SEO audit of {domain} ({projectName}) and save a report to this project."
         },
         {
+          "id": "site-audit",
+          "label": "Site Audit",
+          "tooltip": "Crawls every page and scores both SEO health and readiness for AI search. You get a slide report, a spreadsheet of every page, and one fix prompt to hand to the site's developer or Claude.",
+          "skill": "site-audit",
+          "prompt": "Use the site-audit skill to audit {domain} ({projectName}). Change nothing on the site or in any code. Put the finished audit folder in ~/Downloads, publish the slide report to Workbench Artifacts if you can, and save a short report to this project with both scores, the fix list in order and where the files are."
+        },
+        {
           "id": "keywords",
           "label": "Keywords",
           "tooltip": "Finds the searches people really type that fit this business. You get a shortlist of the best ones to aim pages at, saved to the project.",
