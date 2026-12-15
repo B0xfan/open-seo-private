@@ -2,7 +2,7 @@
 # exact build env the self-host compose.yaml gives the container, so a start on
 # the Mac finds a matching fingerprint and skips the ~20 minute boot-time build.
 # Any other env just rebuilds at start, as before.
-FROM --platform=$BUILDPLATFORM node:22 AS prebuild
+FROM --platform=$BUILDPLATFORM node:25 AS prebuild
 ENV PNPM_HOME=/pnpm
 ENV PATH=$PNPM_HOME:$PATH
 WORKDIR /app
@@ -16,7 +16,7 @@ RUN pnpm run build && cp .wrangler/deploy/config.json dist/.wrangler-deploy-conf
   && sh deploy/docker/build-fingerprint.sh > dist/.openseo-build-env
 
 # Use the full Node image so workerd has a working CA trust store for outbound HTTPS.
-FROM node:22
+FROM node:25
 
 ENV PNPM_HOME=/pnpm
 ENV PATH=$PNPM_HOME:$PATH
